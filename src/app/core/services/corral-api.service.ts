@@ -1,0 +1,84 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import {
+  Animal,
+  AnimalKardexResponse,
+  CreateAnimalPayload,
+  CreateKardexEventPayload,
+  CreatePaddockPayload,
+  DashboardSummary,
+  FarmAudit,
+  KardexTimelineItem,
+  MovePaddockPayload,
+  MovePaddockResponse,
+  Paddock,
+  PaymentStatusResponse,
+  SubscriptionPayment
+} from '../models/api.models';
+
+@Injectable({ providedIn: 'root' })
+export class CorralApiService {
+  private readonly http = inject(HttpClient);
+  private readonly base = environment.apiBaseUrl;
+
+  getDashboardSummary(date?: string): Observable<DashboardSummary> {
+    let params = new HttpParams();
+    if (date) params = params.set('date', date);
+    return this.http.get<DashboardSummary>(`${this.base}/dashboard/summary`, { params });
+  }
+
+  listAnimals(filters?: { search?: string; stage?: string; paddockId?: string; status?: string }): Observable<Animal[]> {
+    let params = new HttpParams();
+    if (filters?.search) params = params.set('search', filters.search);
+    if (filters?.stage) params = params.set('stage', filters.stage);
+    if (filters?.paddockId) params = params.set('paddockId', filters.paddockId);
+    if (filters?.status) params = params.set('status', filters.status);
+    return this.http.get<Animal[]>(`${this.base}/animals`, { params });
+  }
+
+  createAnimal(payload: CreateAnimalPayload): Observable<Animal> {
+    return this.http.post<Animal>(`${this.base}/animals`, payload);
+  }
+
+  getAnimalKardex(animalId: string): Observable<AnimalKardexResponse> {
+    return this.http.get<AnimalKardexResponse>(`${this.base}/animals/${animalId}/kardex`);
+  }
+
+  addKardexEvent(animalId: string, payload: CreateKardexEventPayload): Observable<KardexTimelineItem> {
+    return this.http.post<KardexTimelineItem>(`${this.base}/animals/${animalId}/kardex`, payload);
+  }
+
+  listPaddocks(): Observable<Paddock[]> {
+    return this.http.get<Paddock[]>(`${this.base}/paddocks`);
+  }
+
+  createPaddock(payload: CreatePaddockPayload): Observable<Paddock> {
+    return this.http.post<Paddock>(`${this.base}/paddocks`, payload);
+  }
+
+  movePaddock(paddockId: string, payload: MovePaddockPayload): Observable<MovePaddockResponse> {
+    return this.http.post<MovePaddockResponse>(`${this.base}/paddocks/${paddockId}/move`, payload);
+  }
+
+  listAudits(): Observable<FarmAudit[]> {
+    return this.http.get<FarmAudit[]>(`${this.base}/audits`);
+  }
+
+  getPaymentStatus(): Observable<PaymentStatusResponse> {
+    return this.http.get<PaymentStatusResponse>(`${this.base}/payments/status`);
+  }
+
+  createQrIntent(planCode: 'MONTHLY_PRO' | 'ANNUAL_PRO'): Observable<SubscriptionPayment> {
+    return this.http.post<SubscriptionPayment>(`${this.base}/payments/qr-intent`, { planCode });
+  }
+
+  uploadPaymentReceipt(paymentId: string, receiptUrl: string): Observable<SubscriptionPayment> {
+    return this.http.post<SubscriptionPayment>(`${this.base}/payments/${paymentId}/receipt`, { receiptUrl });
+  }
+
+  approvePayment(paymentId: string): Observable<SubscriptionPayment> {
+    return this.http.post<SubscriptionPayment>(`${this.base}/payments/${paymentId}/approve`, {});
+  }
+}

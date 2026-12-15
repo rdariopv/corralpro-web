@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: corralpro-web
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist/corralpro-web/browser
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
