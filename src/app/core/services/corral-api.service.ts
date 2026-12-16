@@ -5,11 +5,15 @@ import { environment } from '../../../environments/environment';
 import {
   Animal,
   AnimalKardexResponse,
+  BatchLoadAnimalsPayload,
+  BatchLoadAnimalsResponse,
   CreateAnimalPayload,
+  CreateFarmEventPayload,
   CreateKardexEventPayload,
   CreatePaddockPayload,
   DashboardSummary,
   FarmAudit,
+  FarmEvent,
   KardexTimelineItem,
   MovePaddockPayload,
   MovePaddockResponse,
@@ -40,6 +44,10 @@ export class CorralApiService {
 
   createAnimal(payload: CreateAnimalPayload): Observable<Animal> {
     return this.http.post<Animal>(`${this.base}/animals`, payload);
+  }
+
+  batchLoadAnimals(payload: BatchLoadAnimalsPayload): Observable<BatchLoadAnimalsResponse> {
+    return this.http.post<BatchLoadAnimalsResponse>(`${this.base}/animals/batch-load`, payload);
   }
 
   getAnimalKardex(animalId: string): Observable<AnimalKardexResponse> {
@@ -80,5 +88,16 @@ export class CorralApiService {
 
   approvePayment(paymentId: string): Observable<SubscriptionPayment> {
     return this.http.post<SubscriptionPayment>(`${this.base}/payments/${paymentId}/approve`, {});
+  }
+
+  listFarmEvents(filters?: { category?: string; search?: string }): Observable<FarmEvent[]> {
+    let params = new HttpParams();
+    if (filters?.category) params = params.set('category', filters.category);
+    if (filters?.search) params = params.set('search', filters.search);
+    return this.http.get<FarmEvent[]>(`${this.base}/farm-events`, { params });
+  }
+
+  createFarmEvent(payload: CreateFarmEventPayload): Observable<FarmEvent> {
+    return this.http.post<FarmEvent>(`${this.base}/farm-events`, payload);
   }
 }

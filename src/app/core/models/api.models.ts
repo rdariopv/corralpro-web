@@ -54,6 +54,8 @@ export interface DashboardSummary {
   alerts: DashboardAlert[];
 }
 
+export type ProductiveStatus = 'MILKING' | 'DRY' | 'PREGNANT' | 'GROWING';
+
 export interface Animal {
   id: string;
   currentPaddockId: string | null;
@@ -64,6 +66,11 @@ export interface Animal {
   birthDate: string | null;
   weightKg: number | null;
   stage: string;
+  productiveStatus: ProductiveStatus | string;
+  batchCode: string | null;
+  birthCount: number;
+  lastBirthDate: string | null;
+  isActive: boolean;
   status: string;
   costCenterCode: string;
   photoUrl: string | null;
@@ -78,8 +85,29 @@ export interface CreateAnimalPayload {
   birthDate?: string | null;
   weightKg?: number | null;
   stage: string;
+  productiveStatus?: ProductiveStatus;
   currentPaddockId?: string | null;
   costCenterCode?: string | null;
+}
+
+export interface BatchLoadAnimalsPayload {
+  quantity: number;
+  tagPrefix: string;
+  startNumber: number;
+  gender: 'FEMALE' | 'MALE';
+  groupType: 'MILK_COW' | 'DRY_COW' | 'CALF' | 'HEIFER' | 'BULL';
+  productiveStatus: ProductiveStatus;
+  breed?: string | null;
+  estimatedAgeMonths: number;
+  averageWeightKg?: number | null;
+  paddockId?: string | null;
+  costCenterCode?: string | null;
+}
+
+export interface BatchLoadAnimalsResponse {
+  batchCode: string;
+  createdCount: number;
+  animals: Animal[];
 }
 
 export interface KardexTimelineItem {
@@ -185,4 +213,39 @@ export interface PaymentStatusResponse {
   trialDaysRemaining: number;
   subscriptionExpiresAt: string | null;
   payments: SubscriptionPayment[];
+}
+
+export type FarmEventCategory = 'BIRTH' | 'DEATH' | 'SICKNESS' | 'INFRASTRUCTURE' | 'GENERAL';
+
+export interface FarmEvent {
+  id: string;
+  workerId: string;
+  animalId: string | null;
+  animalEarTag: string | null;
+  paddockId: string | null;
+  paddockCode: string | null;
+  eventCategory: FarmEventCategory | string;
+  title: string;
+  notes: string | null;
+  calfGender: string | null;
+  calfTagNumber: string | null;
+  photoUrl: string | null;
+  recordedAt: string;
+  gpsLat: number | null;
+  gpsLng: number | null;
+  createdAt: string;
+}
+
+export interface CreateFarmEventPayload {
+  animalId?: string | null;
+  paddockId?: string | null;
+  eventCategory: FarmEventCategory;
+  title: string;
+  notes?: string | null;
+  calfGender?: string | null;
+  calfTagNumber?: string | null;
+  photoUrl?: string | null;
+  recordedAt?: string | null;
+  gpsLat?: number | null;
+  gpsLng?: number | null;
 }

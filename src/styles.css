@@ -6,8 +6,8 @@
 
 @layer base {
   body {
-    background-color: #F7F5F0;
-    color: #141815;
+    background-color: #FAF8F5;
+    color: #1E1D1A;
     font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
@@ -18,17 +18,21 @@
 }
 
 .ranch-card {
-  @apply bg-solar-surface border-[1.5px] border-solar-border rounded-xl p-5;
+  @apply bg-ranch-surface border-[1.5px] border-ranch-border rounded-xl p-5;
 }
 
 .ranch-btn-primary {
-  @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-lg bg-solar-ranch hover:bg-solar-ranch-dark text-white font-semibold transition-colors disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-lg bg-ranch-primary hover:bg-ranch-primary-hover text-white font-semibold transition-colors disabled:opacity-50;
 }
 
 .ranch-btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-lg bg-solar-surface border-[1.5px] border-solar-border text-solar-ink hover:bg-solar-bg font-semibold transition-colors;
+  @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-lg bg-ranch-surface border-[1.5px] border-ranch-border text-ranch-ink hover:bg-ranch-secondary-light font-semibold transition-colors;
+}
+
+.ranch-btn-leather {
+  @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-lg bg-ranch-secondary hover:bg-ranch-secondary-dark text-white font-semibold transition-colors disabled:opacity-50;
 }
 
 .ranch-input {
-  @apply w-full min-h-[46px] px-3.5 py-2 rounded-lg bg-solar-surface border-[1.5px] border-solar-border text-solar-ink focus:outline-none focus:border-solar-ranch;
+  @apply w-full min-h-[46px] px-3.5 py-2 rounded-lg bg-ranch-surface border-[1.5px] border-ranch-border text-ranch-ink focus:outline-none focus:border-ranch-primary;
 }

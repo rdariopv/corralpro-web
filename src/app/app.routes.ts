@@ -30,6 +30,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/animals/animal-kardex.component').then((m) => m.AnimalKardexComponent)
       },
       {
+        path: 'farm-events',
+        loadComponent: () => import('./features/farm-events/farm-events.component').then((m) => m.FarmEventsComponent)
+      },
+      {
         path: 'paddocks',
         loadComponent: () => import('./features/paddocks/paddocks-map.component').then((m) => m.PaddocksMapComponent)
       },

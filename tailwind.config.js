@@ -7,18 +7,35 @@ module.exports = {
     extend: {
       colors: {
         solar: {
-          bg: "#F7F5F0",
+          bg: "#FAF8F5",
           surface: "#FFFFFF",
-          border: "#C9C2B2",
-          ink: "#141815",
-          muted: "#4A5248",
-          ranch: "#1F5E3B",
-          "ranch-dark": "#16452B",
-          amber: "#B45309",
-          "amber-soft": "#FEF3C7",
-          danger: "#B91C1C",
-          "danger-soft": "#FEE2E2"
+          border: "#E5DEC9",
+          ink: "#1E1D1A",
+          muted: "#57534E",
+          ranch: "#2D5A27",
+          "ranch-dark": "#23471E",
+          "ranch-light": "#E9F2E8",
+          amber: "#6B4226",
+          "amber-soft": "#F3ECE6",
+          danger: "#C83E37",
+          "danger-soft": "#FDECEC"
+        },
+        ranch: {
+          bg: "#FAF8F5",
+          surface: "#FFFFFF",
+          border: "#E5DEC9",
+          primary: "#2D5A27",
+          "primary-hover": "#23471E",
+          "primary-light": "#E9F2E8",
+          secondary: "#6B4226",
+          "secondary-dark": "#4A2C18",
+          "secondary-light": "#F3ECE6",
+          ink: "#1E1D1A",
+          danger: "#C83E37"
         }
+      },
+      transitionTimingFunction: {
+        "android-fragment": "cubic-bezier(0.2, 0.0, 0.0, 1.0)"
       }
     }
   },

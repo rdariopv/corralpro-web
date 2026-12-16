@@ -1,18 +1,35 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { AppComponent } from './app.component';
 import { FarmBrandingService } from './core/services/farm-branding.service';
+import { RanchLayout } from './shared/ranch-shell.component';
 
 describe('CorralPro Web Dashboard', () => {
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
-      imports: [AppComponent]
+      imports: [AppComponent, RanchLayout],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
     }).compileComponents();
   });
 
   it('should create the app shell root', () => {
     const fixture = TestBed.createComponent(AppComponent);
     expect(fixture.componentInstance).toBeTruthy();
+  });
+
+  it('should toggle and close the Android Fragment drawer in RanchLayout', () => {
+    const fixture = TestBed.createComponent(RanchLayout);
+    const layout = fixture.componentInstance;
+    expect(layout.drawerOpen()).toBeFalse();
+
+    layout.toggleDrawer();
+    expect(layout.drawerOpen()).toBeTrue();
+
+    layout.closeDrawer();
+    expect(layout.drawerOpen()).toBeFalse();
   });
 
   it('should expose dynamic nickname and trial remaining days via FarmBrandingService', () => {
