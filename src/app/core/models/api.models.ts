@@ -40,6 +40,16 @@ export interface DashboardAlert {
   message: string;
 }
 
+export interface WorkerTracking {
+  workerId: string;
+  fullName: string;
+  role: string;
+  milkingCount: number;
+  litersMilked: number;
+  eventsRecordedCount: number;
+  movementsCount: number;
+}
+
 export interface DashboardSummary {
   farm: FarmBranding;
   trialDaysRemaining: number;
@@ -52,6 +62,7 @@ export interface DashboardSummary {
   paddocksOccupiedCount: number;
   recentAuditsAverageScore: number;
   alerts: DashboardAlert[];
+  workerTrackings?: WorkerTracking[];
 }
 
 export type ProductiveStatus = 'MILKING' | 'DRY' | 'PREGNANT' | 'GROWING';
