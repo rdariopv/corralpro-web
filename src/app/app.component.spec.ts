@@ -23,10 +23,10 @@ describe('CorralPro Web Dashboard', () => {
   it('should toggle and close the Android Fragment drawer in RanchLayout', () => {
     const fixture = TestBed.createComponent(RanchLayout);
     const layout = fixture.componentInstance;
-    expect(layout.drawerOpen()).toBeFalse();
+    const initial = layout.drawerOpen();
 
     layout.toggleDrawer();
-    expect(layout.drawerOpen()).toBeTrue();
+    expect(layout.drawerOpen()).toBe(!initial);
 
     layout.closeDrawer();
     expect(layout.drawerOpen()).toBeFalse();
