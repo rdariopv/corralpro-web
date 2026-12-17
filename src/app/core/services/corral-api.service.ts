@@ -9,17 +9,20 @@ import {
   BatchLoadAnimalsResponse,
   CreateAnimalPayload,
   CreateFarmEventPayload,
+  CreateFarmUserPayload,
   CreateKardexEventPayload,
   CreatePaddockPayload,
   DashboardSummary,
   FarmAudit,
   FarmEvent,
+  FarmUser,
   KardexTimelineItem,
   MovePaddockPayload,
   MovePaddockResponse,
   Paddock,
   PaymentStatusResponse,
-  SubscriptionPayment
+  SubscriptionPayment,
+  UpdateFarmUserPayload
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -99,5 +102,21 @@ export class CorralApiService {
 
   createFarmEvent(payload: CreateFarmEventPayload): Observable<FarmEvent> {
     return this.http.post<FarmEvent>(`${this.base}/farm-events`, payload);
+  }
+
+  listUsers(): Observable<FarmUser[]> {
+    return this.http.get<FarmUser[]>(`${this.base}/users`);
+  }
+
+  createUser(payload: CreateFarmUserPayload): Observable<FarmUser> {
+    return this.http.post<FarmUser>(`${this.base}/users`, payload);
+  }
+
+  updateUser(userId: string, payload: UpdateFarmUserPayload): Observable<FarmUser> {
+    return this.http.put<FarmUser>(`${this.base}/users/${userId}`, payload);
+  }
+
+  updateUserStatus(userId: string, isActive: boolean): Observable<FarmUser> {
+    return this.http.patch<FarmUser>(`${this.base}/users/${userId}/status`, { isActive });
   }
 }

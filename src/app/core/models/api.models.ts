@@ -247,6 +247,33 @@ export interface FarmEvent {
   createdAt: string;
 }
 
+export type FarmUserRole = 'Owner' | 'Manager' | 'Milker' | 'Veterinarian' | 'Auditor';
+
+export interface FarmUser {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  role: FarmUserRole | string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CreateFarmUserPayload {
+  fullName: string;
+  email: string;
+  phone?: string | null;
+  password: string;
+  role: FarmUserRole;
+}
+
+export interface UpdateFarmUserPayload {
+  fullName: string;
+  phone?: string | null;
+  role: FarmUserRole;
+  isActive: boolean;
+}
+
 export interface CreateFarmEventPayload {
   animalId?: string | null;
   paddockId?: string | null;

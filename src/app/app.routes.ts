@@ -44,6 +44,10 @@ export const routes: Routes = [
       {
         path: 'billing',
         loadComponent: () => import('./features/billing/billing.component').then((m) => m.BillingComponent)
+      },
+      {
+        path: 'users',
+        loadComponent: () => import('./features/users/farm-users.component').then((m) => m.FarmUsersComponent)
       }
     ]
   },

@@ -154,6 +154,11 @@ import { FarmBrandingService } from '../core/services/farm-branding.service';
                    class="flex items-center px-3.5 py-3 rounded-lg font-semibold border border-transparent hover:bg-ranch-primary-light hover:border-ranch-border transition-colors">
                   Branding y Pagos QR
                 </a>
+                <a routerLink="/users" routerLinkActive="bg-ranch-primary text-white border-ranch-primary"
+                   (click)="onNavSelect()"
+                   class="flex items-center px-3.5 py-3 rounded-lg font-semibold border border-transparent hover:bg-ranch-primary-light hover:border-ranch-border transition-colors">
+                  Equipo y Vaqueros
+                </a>
               </nav>
             </div>
 

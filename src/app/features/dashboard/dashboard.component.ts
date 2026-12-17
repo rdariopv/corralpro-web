@@ -63,7 +63,10 @@ import { CorralApiService } from '../../core/services/corral-api.service';
               <h2 class="text-lg font-extrabold">Tracking por Vaquero / Empleado (Hoy)</h2>
               <p class="text-xs text-solar-muted">Actividad diaria sincronizada por operario en ordeño, rotación y bitácora.</p>
             </div>
-            <a routerLink="/farm-events" class="text-sm font-bold text-ranch-primary underline">Ver bitácora</a>
+            <div class="flex items-center gap-4">
+              <a routerLink="/users" class="text-sm font-bold text-ranch-secondary underline">+ Gestionar empleados</a>
+              <a routerLink="/farm-events" class="text-sm font-bold text-ranch-primary underline">Ver bitácora</a>
+            </div>
           </div>
           @if (data.workerTrackings && data.workerTrackings.length > 0) {
             <div class="overflow-x-auto">
