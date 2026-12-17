@@ -1,3 +1,13 @@
+export interface LatamCountry {
+  code: string;
+  name: string;
+  phoneDialCode: string;
+  phonePlaceholder: string;
+  phoneRegex?: string | null;
+  defaultTimeZone: string;
+  currencyCode: string;
+}
+
 export interface FarmBranding {
   id: string;
   name: string;
@@ -5,12 +15,22 @@ export interface FarmBranding {
   logoUrl: string | null;
   subscriptionStatus: 'Trial' | 'Active' | 'Expired' | 'Suspended' | string;
   trialEndsAt: string;
+  countryCode: string;
+  timeZone: string;
+  phone: string | null;
+  corralLat: number | null;
+  corralLng: number | null;
+  allowedRadiusMeters: number;
 }
 
 export interface AuthUser {
   id: string;
   fullName: string;
   role: string;
+  farmRoleId?: string | null;
+  farmRoleCode?: string | null;
+  farmRoleName?: string | null;
+  permissions?: Record<string, boolean>;
 }
 
 export interface AuthResponse {
@@ -27,6 +47,23 @@ export interface RegisterFarmPayload {
   password: string;
   currencyCode: string;
   timezone: string;
+  countryCode: string;
+  phone?: string | null;
+  corralLat?: number | null;
+  corralLng?: number | null;
+  allowedRadiusMeters?: number;
+}
+
+export interface UpdateFarmBrandingPayload {
+  name: string;
+  nickname: string;
+  logoUrl: string | null;
+  countryCode?: string;
+  timeZone?: string;
+  phone?: string | null;
+  corralLat?: number | null;
+  corralLng?: number | null;
+  allowedRadiusMeters?: number;
 }
 
 export interface LoginPayload {
@@ -257,6 +294,9 @@ export interface FarmUser {
   role: FarmUserRole | string;
   isActive: boolean;
   createdAt: string;
+  farmRoleId?: string | null;
+  farmRoleCode?: string | null;
+  farmRoleName?: string | null;
 }
 
 export interface CreateFarmUserPayload {
@@ -265,6 +305,7 @@ export interface CreateFarmUserPayload {
   phone?: string | null;
   password: string;
   role: FarmUserRole;
+  farmRoleId?: string | null;
 }
 
 export interface UpdateFarmUserPayload {
@@ -272,7 +313,45 @@ export interface UpdateFarmUserPayload {
   phone?: string | null;
   role: FarmUserRole;
   isActive: boolean;
+  farmRoleId?: string | null;
 }
+
+export interface FarmRole {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  permissions: Record<string, boolean>;
+  isSystemDefault: boolean;
+  isActive: boolean;
+  updatedAt: string;
+}
+
+export interface CreateFarmRolePayload {
+  code: string;
+  name: string;
+  description?: string | null;
+  permissions: Record<string, boolean>;
+}
+
+export interface UpdateFarmRolePayload {
+  name: string;
+  description?: string | null;
+  permissions: Record<string, boolean>;
+  isActive: boolean;
+}
+
+export const FARM_PERMISSION_ITEMS: Array<{ key: string; label: string }> = [
+  { key: 'can_manage_farm', label: 'Configurar finca y ubicación' },
+  { key: 'can_manage_users', label: 'Gestionar empleados y roles' },
+  { key: 'can_manage_animals', label: 'Administrar hato y lotes' },
+  { key: 'can_record_milk', label: 'Registrar ordeños' },
+  { key: 'can_record_feed', label: 'Registrar alimentación / raciones' },
+  { key: 'can_move_paddock', label: 'Mover potreros y rotaciones' },
+  { key: 'can_record_events', label: 'Reportar novedades (Bitácora)' },
+  { key: 'can_view_reports', label: 'Ver reportes e indicadores' },
+  { key: 'can_manage_billing', label: 'Gestionar suscripción y pagos QR' }
+];
 
 export interface CreateFarmEventPayload {
   animalId?: string | null;

@@ -9,19 +9,23 @@ import {
   BatchLoadAnimalsResponse,
   CreateAnimalPayload,
   CreateFarmEventPayload,
+  CreateFarmRolePayload,
   CreateFarmUserPayload,
   CreateKardexEventPayload,
   CreatePaddockPayload,
   DashboardSummary,
   FarmAudit,
   FarmEvent,
+  FarmRole,
   FarmUser,
   KardexTimelineItem,
+  LatamCountry,
   MovePaddockPayload,
   MovePaddockResponse,
   Paddock,
   PaymentStatusResponse,
   SubscriptionPayment,
+  UpdateFarmRolePayload,
   UpdateFarmUserPayload
 } from '../models/api.models';
 
@@ -118,5 +122,25 @@ export class CorralApiService {
 
   updateUserStatus(userId: string, isActive: boolean): Observable<FarmUser> {
     return this.http.patch<FarmUser>(`${this.base}/users/${userId}/status`, { isActive });
+  }
+
+  getLatamCountries(): Observable<LatamCountry[]> {
+    return this.http.get<LatamCountry[]>(`${this.base}/catalogs/latam-countries`);
+  }
+
+  listFarmRoles(): Observable<FarmRole[]> {
+    return this.http.get<FarmRole[]>(`${this.base}/farm-roles`);
+  }
+
+  createFarmRole(payload: CreateFarmRolePayload): Observable<FarmRole> {
+    return this.http.post<FarmRole>(`${this.base}/farm-roles`, payload);
+  }
+
+  updateFarmRole(roleId: string, payload: UpdateFarmRolePayload): Observable<FarmRole> {
+    return this.http.put<FarmRole>(`${this.base}/farm-roles/${roleId}`, payload);
+  }
+
+  deleteFarmRole(roleId: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/farm-roles/${roleId}`);
   }
 }

@@ -8,7 +8,8 @@ import {
   AuthUser,
   FarmBranding,
   LoginPayload,
-  RegisterFarmPayload
+  RegisterFarmPayload,
+  UpdateFarmBrandingPayload
 } from '../models/api.models';
 import { FarmBrandingService } from './farm-branding.service';
 
@@ -43,7 +44,7 @@ export class AuthService {
       .pipe(tap((res) => this.persistSession(res)));
   }
 
-  updateFarmBranding(payload: { name: string; nickname: string; logoUrl: string | null }): Observable<FarmBranding> {
+  updateFarmBranding(payload: UpdateFarmBrandingPayload): Observable<FarmBranding> {
     return this.http
       .put<FarmBranding>(`${environment.apiBaseUrl}/farm/branding`, payload)
       .pipe(tap((farm) => this.brandingService.setBranding(farm)));

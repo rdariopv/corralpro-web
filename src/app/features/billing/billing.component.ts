@@ -1,8 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import QRCode from 'qrcode';
-import { PaymentStatusResponse, SubscriptionPayment } from '../../core/models/api.models';
+import { LATAM_COUNTRIES_FALLBACK } from '../../core/data/latam-countries.fallback';
+import { LatamCountry, PaymentStatusResponse, SubscriptionPayment } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { CorralApiService } from '../../core/services/corral-api.service';
 import { FarmBrandingService } from '../../core/services/farm-branding.service';
@@ -10,34 +12,92 @@ import { FarmBrandingService } from '../../core/services/farm-branding.service';
 @Component({
   selector: 'app-billing',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink],
   template: `
     <div class="space-y-6">
-      <div>
-        <h1 class="text-2xl md:text-3xl font-extrabold">Branding de Finca, Trial 45d y Pagos QR</h1>
-        <p class="text-sm text-solar-muted">Personaliza el nombre/logo visible en tu operación y activa tu suscripción mediante QR.</p>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="text-2xl md:text-3xl font-extrabold">Configuración de Finca, Trial 45d y Pagos QR</h1>
+          <p class="text-sm text-solar-muted">Personaliza branding, país LATAM, zona horaria, geocerca del corral, roles y suscripción.</p>
+        </div>
+        <a routerLink="/roles" class="ranch-btn-leather">Roles y Permisos</a>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Dynamic Branding Card -->
+        <!-- Dynamic Branding & Geo Card -->
         <form [formGroup]="brandingForm" (ngSubmit)="saveBranding()" class="ranch-card space-y-4">
-          <h2 class="text-lg font-extrabold">Branding Dinámico</h2>
-          <div>
-            <label class="block text-xs font-bold uppercase mb-1">Nombre completo</label>
-            <input type="text" formControlName="name" class="ranch-input" />
+          <h2 class="text-lg font-extrabold">Branding, País y Ubicación de la Finca</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold uppercase mb-1">Nombre completo</label>
+              <input type="text" formControlName="name" class="ranch-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Apodo corto (Corral / Móvil)</label>
+              <input type="text" formControlName="nickname" class="ranch-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">URL del Logo</label>
+              <input type="url" formControlName="logoUrl" class="ranch-input" placeholder="https://..." />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">País (LATAM)</label>
+              <select formControlName="countryCode" (change)="onCountryChanged()" class="ranch-input">
+                @for (c of countries(); track c.code) {
+                  <option [value]="c.code">{{ c.name }} ({{ c.phoneDialCode }})</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Zona horaria</label>
+              <select formControlName="timeZone" class="ranch-input">
+                @for (tz of timeZoneOptions(); track tz) {
+                  <option [value]="tz">{{ tz }}</option>
+                }
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold uppercase mb-1">Teléfono de contacto</label>
+              <div class="flex items-stretch">
+                <span class="inline-flex items-center px-3 rounded-l-lg bg-ranch-secondary-light border-[1.5px] border-r-0 border-ranch-border font-extrabold text-sm text-ranch-secondary tabular-nums">
+                  {{ selectedCountry().phoneDialCode }}
+                </span>
+                <input
+                  type="tel"
+                  formControlName="phone"
+                  class="ranch-input rounded-l-none tabular-nums"
+                  [placeholder]="'Ej. ' + selectedCountry().phonePlaceholder" />
+              </div>
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-bold uppercase mb-1">Apodo corto (Corral / Móvil)</label>
-            <input type="text" formControlName="nickname" class="ranch-input" />
+
+          <div class="rounded-lg border border-ranch-border bg-ranch-bg p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-extrabold uppercase text-ranch-secondary">Geocerca del Corral</span>
+              <button type="button" (click)="useCurrentLocation()" class="ranch-btn-secondary min-h-[36px] px-3 text-xs">
+                {{ gpsStatus() || 'Usar mi ubicación actual' }}
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold uppercase mb-1">Latitud</label>
+                <input type="number" step="0.000001" formControlName="corralLat" class="ranch-input tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase mb-1">Longitud</label>
+                <input type="number" step="0.000001" formControlName="corralLng" class="ranch-input tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase mb-1">Radio (m)</label>
+                <input type="number" min="50" formControlName="allowedRadiusMeters" class="ranch-input tabular-nums" />
+              </div>
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-bold uppercase mb-1">URL del Logo</label>
-            <input type="url" formControlName="logoUrl" class="ranch-input" placeholder="https://..." />
-          </div>
+
           @if (brandingSaved()) {
-            <p class="text-sm font-bold text-solar-ranch">Branding actualizado correctamente.</p>
+            <p class="text-sm font-bold text-ranch-primary">Configuración de finca actualizada correctamente.</p>
           }
-          <button type="submit" [disabled]="brandingForm.invalid" class="ranch-btn-primary">Guardar Branding</button>
+          <button type="submit" [disabled]="brandingForm.invalid" class="ranch-btn-primary">Guardar Configuración</button>
         </form>
 
         <!-- Subscription & QR Card -->
@@ -130,25 +190,87 @@ export class BillingComponent implements OnInit {
   readonly activeIntent = signal<SubscriptionPayment | null>(null);
   readonly qrDataUrl = signal<string | null>(null);
   readonly brandingSaved = signal(false);
+  readonly countries = signal<LatamCountry[]>(LATAM_COUNTRIES_FALLBACK);
+  readonly selectedCountryCode = signal('BO');
+  readonly gpsStatus = signal<string | null>(null);
+
+  readonly selectedCountry = computed(() =>
+    this.countries().find((c) => c.code === this.selectedCountryCode()) ?? this.countries()[0]
+  );
+
+  readonly timeZoneOptions = computed(() => {
+    const unique = new Set(this.countries().map((c) => c.defaultTimeZone));
+    const currentTz = this.brandingForm?.controls.timeZone.value;
+    if (currentTz) unique.add(currentTz);
+    return Array.from(unique);
+  });
 
   receiptUrl = '';
 
-  readonly brandingForm = this.fb.nonNullable.group({
+  readonly brandingForm = this.fb.group({
     name: ['', Validators.required],
     nickname: ['', Validators.required],
-    logoUrl: ['']
+    logoUrl: [''],
+    countryCode: ['BO', Validators.required],
+    timeZone: ['America/La_Paz', Validators.required],
+    phone: [''],
+    corralLat: [null as number | null],
+    corralLng: [null as number | null],
+    allowedRadiusMeters: [500, [Validators.required, Validators.min(50)]]
   });
 
   ngOnInit(): void {
+    this.api.getLatamCountries().subscribe({
+      next: (list) => {
+        if (list.length > 0) this.countries.set(list);
+      }
+    });
+
     const farm = this.brandingService.branding();
     if (farm) {
+      const code = farm.countryCode || 'BO';
+      this.selectedCountryCode.set(code);
       this.brandingForm.patchValue({
         name: farm.name,
         nickname: farm.nickname,
-        logoUrl: farm.logoUrl ?? ''
+        logoUrl: farm.logoUrl ?? '',
+        countryCode: code,
+        timeZone: farm.timeZone || 'America/La_Paz',
+        phone: farm.phone ?? '',
+        corralLat: farm.corralLat ?? null,
+        corralLng: farm.corralLng ?? null,
+        allowedRadiusMeters: farm.allowedRadiusMeters || 500
       });
     }
     this.loadStatus();
+  }
+
+  onCountryChanged(): void {
+    const code = this.brandingForm.controls.countryCode.value || 'BO';
+    this.selectedCountryCode.set(code);
+    const match = this.countries().find((c) => c.code === code);
+    if (match) {
+      this.brandingForm.patchValue({ timeZone: match.defaultTimeZone });
+    }
+  }
+
+  useCurrentLocation(): void {
+    if (!navigator.geolocation) {
+      this.gpsStatus.set('GPS no disponible');
+      return;
+    }
+    this.gpsStatus.set('Obteniendo GPS...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        this.brandingForm.patchValue({
+          corralLat: Number(pos.coords.latitude.toFixed(6)),
+          corralLng: Number(pos.coords.longitude.toFixed(6))
+        });
+        this.gpsStatus.set(`Listo (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`);
+      },
+      () => this.gpsStatus.set('No se pudo leer GPS'),
+      { timeout: 5000 }
+    );
   }
 
   loadStatus(): void {
@@ -158,10 +280,21 @@ export class BillingComponent implements OnInit {
   saveBranding(): void {
     if (this.brandingForm.invalid) return;
     const raw = this.brandingForm.getRawValue();
+    const rawPhone = (raw.phone ?? '').trim();
+    const formattedPhone = rawPhone
+      ? (rawPhone.startsWith('+') ? rawPhone : `${this.selectedCountry().phoneDialCode}${rawPhone}`)
+      : null;
+
     this.auth.updateFarmBranding({
-      name: raw.name,
-      nickname: raw.nickname,
-      logoUrl: raw.logoUrl || null
+      name: raw.name ?? '',
+      nickname: raw.nickname ?? '',
+      logoUrl: raw.logoUrl || null,
+      countryCode: raw.countryCode ?? 'BO',
+      timeZone: raw.timeZone ?? 'America/La_Paz',
+      phone: formattedPhone,
+      corralLat: raw.corralLat,
+      corralLng: raw.corralLng,
+      allowedRadiusMeters: Number(raw.allowedRadiusMeters ?? 500)
     }).subscribe({
       next: () => this.brandingSaved.set(true)
     });

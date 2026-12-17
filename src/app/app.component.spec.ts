@@ -42,7 +42,13 @@ describe('CorralPro Web Dashboard', () => {
       nickname: 'La Esperanza',
       logoUrl: 'https://example.com/logo.png',
       subscriptionStatus: 'Trial',
-      trialEndsAt: future
+      trialEndsAt: future,
+      countryCode: 'BO',
+      timeZone: 'America/La_Paz',
+      phone: '+59171234567',
+      corralLat: -17.7833,
+      corralLng: -63.1821,
+      allowedRadiusMeters: 500
     });
 
     expect(branding.displayName()).toBe('La Esperanza');

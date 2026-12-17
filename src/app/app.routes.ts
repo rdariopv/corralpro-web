@@ -48,6 +48,10 @@ export const routes: Routes = [
       {
         path: 'users',
         loadComponent: () => import('./features/users/farm-users.component').then((m) => m.FarmUsersComponent)
+      },
+      {
+        path: 'roles',
+        loadComponent: () => import('./features/roles/farm-roles.component').then((m) => m.FarmRolesComponent)
       }
     ]
   },
