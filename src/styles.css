@@ -5,6 +5,10 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    font-size: 78%;
+  }
+
   body {
     background-color: #FAF8F5;
     color: #1E1D1A;
@@ -22,17 +26,17 @@
 }
 
 .ranch-btn-primary {
-  @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-lg bg-ranch-primary hover:bg-ranch-primary-hover text-white font-semibold transition-colors disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 min-h-[3rem] px-5 py-2.5 rounded-lg bg-ranch-primary hover:bg-ranch-primary-hover text-white font-semibold transition-colors disabled:opacity-50;
 }
 
 .ranch-btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-lg bg-ranch-surface border-[1.5px] border-ranch-border text-ranch-ink hover:bg-ranch-secondary-light font-semibold transition-colors;
+  @apply inline-flex items-center justify-center gap-2 min-h-[3rem] px-4 py-2.5 rounded-lg bg-ranch-surface border-[1.5px] border-ranch-border text-ranch-ink hover:bg-ranch-secondary-light font-semibold transition-colors;
 }
 
 .ranch-btn-leather {
-  @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-lg bg-ranch-secondary hover:bg-ranch-secondary-dark text-white font-semibold transition-colors disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 min-h-[3rem] px-5 py-2.5 rounded-lg bg-ranch-secondary hover:bg-ranch-secondary-dark text-white font-semibold transition-colors disabled:opacity-50;
 }
 
 .ranch-input {
-  @apply w-full min-h-[46px] px-3.5 py-2 rounded-lg bg-ranch-surface border-[1.5px] border-ranch-border text-ranch-ink focus:outline-none focus:border-ranch-primary;
+  @apply w-full min-h-[2.875rem] px-3.5 py-2 rounded-lg bg-ranch-surface border-[1.5px] border-ranch-border text-ranch-ink focus:outline-none focus:border-ranch-primary;
 }
