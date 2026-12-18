@@ -1,15 +1,30 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/services/auth.service';
 import { FarmBrandingService } from '../core/services/farm-branding.service';
+import { SubscriptionStateService } from '../core/services/subscription-state.service';
+import { SubscriptionLockScreenComponent } from './subscription-lock-screen.component';
 
 @Component({
   selector: 'app-ranch-shell',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SubscriptionLockScreenComponent],
   template: `
     <div class="min-h-screen bg-ranch-bg text-ranch-ink flex flex-col">
+      <!-- Verified License Toast -->
+      @if (subscriptionState.verifiedToastVisible()) {
+        <div class="fixed bottom-5 right-5 z-50 rounded-xl bg-ranch-primary text-white px-5 py-3.5 shadow-xl border border-white/20 font-extrabold text-sm flex items-center gap-2">
+          <span>✓</span>
+          <span>Licencia Verificada — ¡Bienvenido de vuelta!</span>
+        </div>
+      }
+
+      <!-- Lock Overlay when license requires activation -->
+      @if (subscriptionState.isLocked()) {
+        <app-subscription-lock-screen />
+      }
+
       <!-- Top Ranch Header (all resolutions) -->
       <header class="bg-ranch-surface border-b-[1.5px] border-ranch-border px-4 md:px-6 py-3 flex items-center justify-between sticky top-0 z-30">
         <div class="flex items-center gap-3 min-w-0">
@@ -33,12 +48,24 @@ import { FarmBrandingService } from '../core/services/farm-branding.service';
 
           <div class="min-w-0">
             <!-- Web / Desktop: farm.name; Compact view: farm.nickname -->
-            <p class="hidden md:block font-extrabold text-lg leading-tight truncate">
-              {{ brandingService.branding()?.name || brandingService.displayName() }}
-            </p>
-            <p class="md:hidden font-extrabold text-base leading-tight truncate">
-              {{ brandingService.displayName() }}
-            </p>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <p class="hidden md:block font-extrabold text-lg leading-tight truncate">
+                {{ brandingService.branding()?.name || brandingService.displayName() }}
+              </p>
+              <p class="md:hidden font-extrabold text-base leading-tight truncate">
+                {{ brandingService.displayName() }}
+              </p>
+              @if (subscriptionState.isVerified()) {
+                <span
+                  title="Licencia Verificada"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-ranch-primary-light border border-ranch-primary text-ranch-primary text-[11px] font-extrabold shrink-0">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                  </svg>
+                  <span class="hidden sm:inline">Verificada</span>
+                </span>
+              }
+            </div>
             <p class="text-xs text-solar-muted truncate">
               {{ brandingService.branding()?.nickname || 'CorralPro' }} · Gestión Ganadera
             </p>
@@ -46,18 +73,11 @@ import { FarmBrandingService } from '../core/services/farm-branding.service';
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-          @if (brandingService.branding(); as farm) {
-            @if (farm.subscriptionStatus === 'Trial') {
-              <a routerLink="/billing"
-                 class="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-ranch-secondary-light border border-ranch-secondary px-3 py-1.5 text-xs font-bold text-ranch-secondary">
-                Trial · {{ brandingService.trialDaysRemaining() }}d
-              </a>
-            } @else if (farm.subscriptionStatus === 'Expired') {
-              <a routerLink="/billing"
-                 class="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-solar-danger-soft border border-ranch-danger px-3 py-1.5 text-xs font-bold text-ranch-danger">
-                Suscripción vencida
-              </a>
-            }
+          @if (subscriptionState.isLocked()) {
+            <a routerLink="/billing"
+               class="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-solar-danger-soft border border-ranch-danger px-3 py-1.5 text-xs font-bold text-ranch-danger">
+              Requiere Activación
+            </a>
           }
           <span class="hidden lg:inline text-xs font-semibold text-solar-muted px-2">
             {{ authService.currentUser()?.fullName || 'Usuario' }}
@@ -107,20 +127,11 @@ import { FarmBrandingService } from '../core/services/farm-branding.service';
                 </button>
               </div>
 
-              @if (brandingService.branding(); as farm) {
-                @if (farm.subscriptionStatus === 'Trial') {
-                  <a routerLink="/billing" (click)="onNavSelect()"
-                     class="block rounded-lg bg-ranch-secondary-light border border-ranch-secondary px-3.5 py-2.5 text-sm">
-                    <span class="font-bold text-ranch-secondary block">Trial 45 días activo</span>
-                    <span class="text-ranch-ink tabular-nums">Quedan {{ brandingService.trialDaysRemaining() }} días · Activar QR</span>
-                  </a>
-                } @else if (farm.subscriptionStatus === 'Expired') {
-                  <a routerLink="/billing" (click)="onNavSelect()"
-                     class="block rounded-lg bg-solar-danger-soft border border-ranch-danger px-3.5 py-2.5 text-sm">
-                    <span class="font-bold text-ranch-danger block">Suscripción vencida</span>
-                    <span class="text-ranch-ink">Pagar por QR para habilitar registros</span>
-                  </a>
-                }
+              @if (subscriptionState.isVerified()) {
+                <div class="rounded-lg bg-ranch-primary-light border border-ranch-primary px-3.5 py-2.5 text-xs font-extrabold text-ranch-primary flex items-center gap-2">
+                  <span>✓</span>
+                  <span>Licencia Verificada ({{ subscriptionState.status()?.planType }})</span>
+                </div>
               }
 
               <nav class="space-y-1.5" aria-label="Navegación principal">
@@ -152,7 +163,7 @@ import { FarmBrandingService } from '../core/services/farm-branding.service';
                 <a routerLink="/billing" routerLinkActive="bg-ranch-primary text-white border-ranch-primary"
                    (click)="onNavSelect()"
                    class="flex items-center px-3.5 py-3 rounded-lg font-semibold border border-transparent hover:bg-ranch-primary-light hover:border-ranch-border transition-colors">
-                  Branding y Pagos QR
+                  Configuración y Licencia
                 </a>
                 <a routerLink="/users" routerLinkActive="bg-ranch-primary text-white border-ranch-primary"
                    (click)="onNavSelect()"
@@ -172,7 +183,7 @@ import { FarmBrandingService } from '../core/services/farm-branding.service';
                 <p class="text-sm font-bold truncate">{{ authService.currentUser()?.fullName || 'Usuario' }}</p>
                 <p class="text-xs text-ranch-secondary font-semibold">{{ authService.currentUser()?.role || 'Owner' }}</p>
               </div>
-              <button type="button" (click)="authService.logout()" class="ranch-btn-secondary px-3 min-h-[40px] text-sm">
+              <button type="button" (click)="logout()" class="ranch-btn-secondary px-3 min-h-[40px] text-sm">
                 Salir
               </button>
             </div>
@@ -192,10 +203,19 @@ import { FarmBrandingService } from '../core/services/farm-branding.service';
     </div>
   `
 })
-export class RanchShellComponent {
+export class RanchShellComponent implements OnInit, OnDestroy {
   readonly authService = inject(AuthService);
   readonly brandingService = inject(FarmBrandingService);
+  readonly subscriptionState = inject(SubscriptionStateService);
   readonly drawerOpen = signal(typeof window !== 'undefined' && window.innerWidth >= 1024);
+
+  ngOnInit(): void {
+    this.subscriptionState.refreshStatus();
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptionState.stopPolling();
+  }
 
   toggleDrawer(): void {
     this.drawerOpen.set(!this.drawerOpen());
@@ -215,6 +235,11 @@ export class RanchShellComponent {
     if (typeof window === 'undefined' || window.innerWidth < 1024) {
       this.closeDrawer();
     }
+  }
+
+  logout(): void {
+    this.subscriptionState.reset();
+    this.authService.logout();
   }
 }
 

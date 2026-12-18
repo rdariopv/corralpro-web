@@ -263,6 +263,45 @@ export interface PaymentStatusResponse {
   payments: SubscriptionPayment[];
 }
 
+export interface SubscriptionStatusInfo {
+  isLocked: boolean;
+  status: 'TRIAL' | 'ACTIVE' | 'LOCKED' | string;
+  isVerified: boolean;
+  planType: string;
+  verifiedUntil: string | null;
+  whatsappUrl: string;
+}
+
+export interface AdminFarmSummary {
+  id: string;
+  name: string;
+  nickname: string;
+  countryCode: string;
+  phone: string | null;
+  planStatus: string;
+  planType: string;
+  subscriptionEndDate: string | null;
+  isLocked: boolean;
+  isVerified: boolean;
+  whatsappUrl: string;
+  createdAt: string;
+}
+
+export interface ConfirmAdminPaymentPayload {
+  farmId: string;
+  amountBob: number;
+  months: number;
+  paymentMethod: string;
+  qrCodeRef?: string | null;
+  notes?: string | null;
+  planType?: string;
+}
+
+export interface ConfirmAdminPaymentResponse {
+  farm: AdminFarmSummary;
+  payment: SubscriptionPayment;
+}
+
 export type FarmEventCategory = 'BIRTH' | 'DEATH' | 'SICKNESS' | 'INFRASTRUCTURE' | 'GENERAL';
 
 export interface FarmEvent {

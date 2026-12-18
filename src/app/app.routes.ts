@@ -12,6 +12,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/register-farm.component').then((m) => m.RegisterFarmComponent)
   },
   {
+    path: 'admin/licenses',
+    loadComponent: () => import('./features/admin/admin-licenses.component').then((m) => m.AdminLicensesComponent)
+  },
+  {
     path: '',
     component: RanchShellComponent,
     canActivate: [authGuard],

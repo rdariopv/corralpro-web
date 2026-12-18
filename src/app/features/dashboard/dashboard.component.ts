@@ -52,7 +52,9 @@ import { CorralApiService } from '../../core/services/corral-api.service';
           <div class="ranch-card">
             <p class="text-xs font-bold uppercase text-solar-muted">Auditoría Finca (30d)</p>
             <p class="text-4xl font-extrabold tabular-nums mt-2">{{ data.recentAuditsAverageScore | number:'1.0-1' }}%</p>
-            <p class="text-sm text-solar-muted mt-1">Plan: {{ data.subscriptionStatus }} ({{ data.trialDaysRemaining }}d)</p>
+            <p class="text-sm text-solar-muted mt-1">
+              {{ data.subscriptionStatus === 'ACTIVE' ? 'Licencia Verificada' : 'Operación Activa' }}
+            </p>
           </div>
         </div>
 

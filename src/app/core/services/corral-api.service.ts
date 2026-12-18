@@ -3,10 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  AdminFarmSummary,
   Animal,
   AnimalKardexResponse,
   BatchLoadAnimalsPayload,
   BatchLoadAnimalsResponse,
+  ConfirmAdminPaymentPayload,
+  ConfirmAdminPaymentResponse,
   CreateAnimalPayload,
   CreateFarmEventPayload,
   CreateFarmRolePayload,
@@ -25,6 +28,7 @@ import {
   Paddock,
   PaymentStatusResponse,
   SubscriptionPayment,
+  SubscriptionStatusInfo,
   UpdateFarmRolePayload,
   UpdateFarmUserPayload
 } from '../models/api.models';
@@ -142,5 +146,21 @@ export class CorralApiService {
 
   deleteFarmRole(roleId: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/farm-roles/${roleId}`);
+  }
+
+  getSubscriptionStatus(): Observable<SubscriptionStatusInfo> {
+    return this.http.get<SubscriptionStatusInfo>(`${this.base}/subscription/status`);
+  }
+
+  adminListFarms(adminKey: string): Observable<AdminFarmSummary[]> {
+    return this.http.get<AdminFarmSummary[]>(`${this.base}/admin/farms`, {
+      headers: { 'X-Admin-Key': adminKey }
+    });
+  }
+
+  adminConfirmPayment(adminKey: string, payload: ConfirmAdminPaymentPayload): Observable<ConfirmAdminPaymentResponse> {
+    return this.http.post<ConfirmAdminPaymentResponse>(`${this.base}/admin/payments/confirm`, payload, {
+      headers: { 'X-Admin-Key': adminKey }
+    });
   }
 }

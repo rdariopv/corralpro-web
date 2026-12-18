@@ -8,6 +8,7 @@ import { LatamCountry, PaymentStatusResponse, SubscriptionPayment } from '../../
 import { AuthService } from '../../core/services/auth.service';
 import { CorralApiService } from '../../core/services/corral-api.service';
 import { FarmBrandingService } from '../../core/services/farm-branding.service';
+import { SubscriptionStateService } from '../../core/services/subscription-state.service';
 
 @Component({
   selector: 'app-billing',
@@ -17,8 +18,8 @@ import { FarmBrandingService } from '../../core/services/farm-branding.service';
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 class="text-2xl md:text-3xl font-extrabold">Configuración de Finca, Trial 45d y Pagos QR</h1>
-          <p class="text-sm text-solar-muted">Personaliza branding, país LATAM, zona horaria, geocerca del corral, roles y suscripción.</p>
+          <h1 class="text-2xl md:text-3xl font-extrabold">Configuración de Finca y Licencia</h1>
+          <p class="text-sm text-solar-muted">Personaliza branding, país LATAM, zona horaria, geocerca del corral, roles y activación de licencia.</p>
         </div>
         <a routerLink="/roles" class="ranch-btn-leather">Roles y Permisos</a>
       </div>
@@ -100,20 +101,30 @@ import { FarmBrandingService } from '../../core/services/farm-branding.service';
           <button type="submit" [disabled]="brandingForm.invalid" class="ranch-btn-primary">Guardar Configuración</button>
         </form>
 
-        <!-- Subscription & QR Card -->
+        <!-- Subscription & Activation Card -->
         <div class="ranch-card space-y-4">
-          <h2 class="text-lg font-extrabold">Estado de Suscripción y Pago QR</h2>
-          @if (paymentStatus(); as status) {
-            <div class="rounded-lg bg-solar-bg border border-solar-border p-3.5 flex items-center justify-between">
+          <h2 class="text-lg font-extrabold">Estado de Licencia y Activación</h2>
+          @if (subscriptionState.status(); as sub) {
+            <div class="rounded-lg bg-ranch-bg border border-ranch-border p-3.5 flex items-center justify-between">
               <div>
                 <p class="text-xs font-bold uppercase text-solar-muted">Estado actual</p>
-                <p class="text-xl font-extrabold text-solar-ranch">{{ status.subscriptionStatus }}</p>
+                <p class="text-xl font-extrabold" [class.text-ranch-primary]="sub.isVerified" [class.text-ranch-danger]="sub.isLocked">
+                  {{ sub.isVerified ? 'Licencia Verificada' : (sub.isLocked ? 'Requiere Activación' : 'Operación Activa') }}
+                </p>
               </div>
               <div class="text-right tabular-nums">
-                <p class="text-xs font-bold uppercase text-solar-muted">Trial restante</p>
-                <p class="text-xl font-extrabold">{{ status.trialDaysRemaining }} días</p>
+                <p class="text-xs font-bold uppercase text-solar-muted">Plan</p>
+                <p class="text-xl font-extrabold">{{ sub.planType }}</p>
               </div>
             </div>
+            @if (sub.verifiedUntil) {
+              <p class="text-xs font-semibold text-ranch-primary tabular-nums">
+                Vigencia verificada hasta: {{ sub.verifiedUntil | date:'mediumDate' }}
+              </p>
+            }
+            <a [href]="sub.whatsappUrl" target="_blank" rel="noopener" class="ranch-btn-primary w-full text-center">
+              Solicitar Activación / Renovación por WhatsApp
+            </a>
           }
 
           <div class="flex flex-wrap gap-3">
@@ -184,6 +195,7 @@ export class BillingComponent implements OnInit {
   private readonly api = inject(CorralApiService);
   private readonly auth = inject(AuthService);
   private readonly brandingService = inject(FarmBrandingService);
+  readonly subscriptionState = inject(SubscriptionStateService);
   private readonly fb = inject(FormBuilder);
 
   readonly paymentStatus = signal<PaymentStatusResponse | null>(null);
@@ -243,6 +255,7 @@ export class BillingComponent implements OnInit {
       });
     }
     this.loadStatus();
+    this.subscriptionState.refreshStatus();
   }
 
   onCountryChanged(): void {

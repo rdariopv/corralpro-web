@@ -32,9 +32,9 @@ describe('CorralPro Web Dashboard', () => {
     expect(layout.drawerOpen()).toBeFalse();
   });
 
-  it('should expose dynamic nickname and trial remaining days via FarmBrandingService', () => {
+  it('should expose dynamic nickname and branding via FarmBrandingService', () => {
     const branding = TestBed.inject(FarmBrandingService);
-    const future = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString();
+    const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
     branding.setBranding({
       id: 'farm-1',
@@ -53,6 +53,6 @@ describe('CorralPro Web Dashboard', () => {
 
     expect(branding.displayName()).toBe('La Esperanza');
     expect(branding.logoUrl()).toBe('https://example.com/logo.png');
-    expect(branding.trialDaysRemaining()).toBeGreaterThanOrEqual(44);
+    expect(branding.branding()?.countryCode).toBe('BO');
   });
 });

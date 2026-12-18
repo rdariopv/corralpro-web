@@ -68,7 +68,7 @@ import { AuthService } from '../../core/services/auth.service';
         <div class="pt-4 border-t border-solar-border text-sm text-center">
           ¿Nueva finca?
           <a routerLink="/auth/register" class="font-bold text-solar-ranch underline ml-1">
-            Crear cuenta con 45 días gratis
+            Crear cuenta para tu finca
           </a>
         </div>
       </div>

@@ -15,8 +15,8 @@ import { CorralApiService } from '../../core/services/corral-api.service';
     <div class="min-h-screen bg-ranch-bg flex items-center justify-center p-4">
       <div class="w-full max-w-2xl ranch-card space-y-5">
         <div>
-          <span class="inline-block px-2.5 py-1 rounded bg-ranch-secondary-light border border-ranch-secondary text-ranch-secondary text-xs font-bold">
-            INCLUYE 45 DÍAS DE PRUEBA GRATUITA
+          <span class="inline-block px-2.5 py-1 rounded bg-ranch-primary-light border border-ranch-primary text-ranch-primary text-xs font-bold">
+            REGISTRO DE PROPIEDAD GANADERA
           </span>
           <h1 class="text-2xl font-extrabold text-ranch-ink mt-2">Registrar Nueva Finca</h1>
           <p class="text-sm text-solar-muted">Configura país LATAM, zona horaria, teléfono, ubicación del corral y branding dinámico.</p>
@@ -115,7 +115,7 @@ import { CorralApiService } from '../../core/services/corral-api.service';
 
           <div class="md:col-span-2 pt-2">
             <button type="submit" [disabled]="loading() || form.invalid" class="ranch-btn-primary w-full">
-              {{ loading() ? 'Creando finca...' : 'Iniciar Trial de 45 Días' }}
+              {{ loading() ? 'Creando finca...' : 'Crear Cuenta de Finca' }}
             </button>
           </div>
         </form>
