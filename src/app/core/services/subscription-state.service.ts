@@ -49,7 +49,7 @@ export class SubscriptionStateService {
       isVerified: false,
       planType: current?.planType ?? 'FREE',
       verifiedUntil: null,
-      whatsappUrl: whatsappUrl || current?.whatsappUrl || 'https://wa.me/59170000000'
+      whatsappUrl: whatsappUrl || current?.whatsappUrl || 'https://wa.me/59169663125'
     });
     if (message) {
       this.lockMessage.set(message);
