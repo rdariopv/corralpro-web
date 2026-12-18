@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AnimalKardexResponse } from '../../core/models/api.models';
+import { AnimalKardexResponse, Paddock, ProductiveStatus } from '../../core/models/api.models';
 import { CorralApiService } from '../../core/services/corral-api.service';
 
 @Component({
@@ -11,12 +11,97 @@ import { CorralApiService } from '../../core/services/corral-api.service';
   imports: [CommonModule, ReactiveFormsModule, RouterLink],
   template: `
     <div class="space-y-6">
-      <div class="flex items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <a routerLink="/animals" class="ranch-btn-secondary min-h-[40px] px-3 text-sm">← Volver al Hato</a>
-        <button type="button" (click)="showForm.set(!showForm())" class="ranch-btn-primary">
-          {{ showForm() ? 'Cerrar' : '+ Registrar Evento Kardex' }}
-        </button>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" (click)="toggleEdit()" class="ranch-btn-leather">
+            {{ showEdit() ? 'Cerrar Edición' : 'Editar Ficha' }}
+          </button>
+          <button type="button" (click)="showForm.set(!showForm())" class="ranch-btn-primary">
+            {{ showForm() ? 'Cerrar' : '+ Registrar Evento Kardex' }}
+          </button>
+        </div>
       </div>
+
+      @if (editMsg(); as msg) {
+        <div class="ranch-card border-ranch-primary bg-ranch-primary-light text-ranch-primary font-bold">{{ msg }}</div>
+      }
+      @if (editErr(); as err) {
+        <div class="ranch-card border-ranch-danger bg-solar-danger-soft text-ranch-danger font-bold">{{ err }}</div>
+      }
+
+      @if (showEdit()) {
+        <form [formGroup]="editForm" (ngSubmit)="saveEdit()" class="ranch-card border-2 border-ranch-secondary grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Arete *</label>
+            <input type="text" formControlName="earTag" class="ranch-input" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Nombre</label>
+            <input type="text" formControlName="name" class="ranch-input" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Raza</label>
+            <input type="text" formControlName="breed" class="ranch-input" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Sexo</label>
+            <select formControlName="sex" class="ranch-input">
+              <option value="F">Hembra (F)</option>
+              <option value="M">Macho (M)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Etapa</label>
+            <select formControlName="stage" class="ranch-input">
+              <option value="MilkingCow">Vaca en Ordeño</option>
+              <option value="DryCow">Vaca Seca</option>
+              <option value="Heifer">Novilla</option>
+              <option value="Calf">Ternera/o</option>
+              <option value="Bull">Toro</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Estado Productivo</label>
+            <select formControlName="productiveStatus" class="ranch-input">
+              <option value="MILKING">En ordeño</option>
+              <option value="DRY">Seca</option>
+              <option value="PREGNANT">Gestación</option>
+              <option value="GROWING">Recría / Engorde</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Peso (kg)</label>
+            <input type="number" step="0.1" min="0" formControlName="weightKg" class="ranch-input" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Potrero</label>
+            <select formControlName="currentPaddockId" class="ranch-input">
+              <option [ngValue]="null">Sin asignar</option>
+              @for (p of paddocks(); track p.id) {
+                <option [value]="p.id">{{ p.code }} — {{ p.name }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Fecha Nacimiento</label>
+            <input type="date" formControlName="birthDate" class="ranch-input" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Estado General</label>
+            <select formControlName="status" class="ranch-input">
+              <option value="Active">Activo</option>
+              <option value="Sold">Vendido</option>
+              <option value="Dead">Deceso</option>
+              <option value="Culled">Descarte</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2 md:col-span-4 flex justify-end gap-2">
+            <button type="button" (click)="showEdit.set(false)" class="ranch-btn-secondary">Cancelar</button>
+            <button type="submit" [disabled]="editForm.invalid" class="ranch-btn-primary">Guardar Cambios</button>
+          </div>
+        </form>
+      }
 
       @if (kardex(); as data) {
         <div class="ranch-card grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -130,7 +215,24 @@ export class AnimalKardexComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
 
   readonly kardex = signal<AnimalKardexResponse | null>(null);
+  readonly paddocks = signal<Paddock[]>([]);
   readonly showForm = signal(false);
+  readonly showEdit = signal(false);
+  readonly editMsg = signal<string | null>(null);
+  readonly editErr = signal<string | null>(null);
+
+  readonly editForm = this.fb.group({
+    earTag: ['', Validators.required],
+    name: [''],
+    breed: [''],
+    sex: ['F' as 'F' | 'M', Validators.required],
+    birthDate: [''],
+    weightKg: [null as number | null],
+    stage: ['MilkingCow', Validators.required],
+    productiveStatus: ['MILKING' as ProductiveStatus, Validators.required],
+    currentPaddockId: [null as string | null],
+    status: ['Active', Validators.required]
+  });
 
   readonly eventForm = this.fb.nonNullable.group({
     eventType: ['Vaccine', Validators.required],
@@ -143,13 +245,65 @@ export class AnimalKardexComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.api.listPaddocks().subscribe({ next: (p) => this.paddocks.set(p) });
     this.load();
   }
 
   load(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) return;
-    this.api.getAnimalKardex(id).subscribe({ next: (res) => this.kardex.set(res) });
+    this.api.getAnimalKardex(id).subscribe({
+      next: (res) => {
+        this.kardex.set(res);
+        const a = res.animal;
+        this.editForm.reset({
+          earTag: a.earTag,
+          name: a.name ?? '',
+          breed: a.breed ?? '',
+          sex: (a.sex === 'M' ? 'M' : 'F') as 'F' | 'M',
+          birthDate: a.birthDate ?? '',
+          weightKg: a.weightKg,
+          stage: a.stage,
+          productiveStatus: (a.productiveStatus || 'MILKING') as ProductiveStatus,
+          currentPaddockId: a.currentPaddockId,
+          status: a.status || 'Active'
+        });
+      }
+    });
+  }
+
+  toggleEdit(): void {
+    this.showEdit.update((v) => !v);
+    this.editErr.set(null);
+  }
+
+  saveEdit(): void {
+    const id = this.route.snapshot.paramMap.get('id');
+    if (!id || this.editForm.invalid) return;
+    this.editErr.set(null);
+    const raw = this.editForm.getRawValue();
+    this.api.updateAnimal(id, {
+      earTag: (raw.earTag ?? '').trim(),
+      name: raw.name?.trim() || null,
+      breed: raw.breed?.trim() || null,
+      sex: (raw.sex ?? 'F') as 'F' | 'M',
+      birthDate: raw.birthDate || null,
+      weightKg: raw.weightKg,
+      stage: raw.stage ?? 'MilkingCow',
+      productiveStatus: (raw.productiveStatus ?? 'MILKING') as ProductiveStatus,
+      currentPaddockId: raw.currentPaddockId,
+      status: raw.status || 'Active',
+      isActive: (raw.status || 'Active') === 'Active'
+    }).subscribe({
+      next: (updated) => {
+        this.showEdit.set(false);
+        this.editMsg.set(`Ficha de #${updated.earTag} actualizada.`);
+        this.load();
+      },
+      error: (err) => {
+        this.editErr.set(err?.error?.title || err?.error?.message || 'No se pudo actualizar el animal.');
+      }
+    });
   }
 
   addEvent(): void {

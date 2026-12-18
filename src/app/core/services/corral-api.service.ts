@@ -34,6 +34,7 @@ import {
   SuperAdminOverview,
   SuperAdminPayment,
   SystemSettingItem,
+  UpdateAnimalPayload,
   UpdateFarmLicenseStatusPayload,
   UpdateFarmRolePayload,
   UpdateFarmUserPayload,
@@ -62,6 +63,10 @@ export class CorralApiService {
 
   createAnimal(payload: CreateAnimalPayload): Observable<Animal> {
     return this.http.post<Animal>(`${this.base}/animals`, payload);
+  }
+
+  updateAnimal(animalId: string, payload: UpdateAnimalPayload): Observable<Animal> {
+    return this.http.put<Animal>(`${this.base}/animals/${animalId}`, payload);
   }
 
   batchLoadAnimals(payload: BatchLoadAnimalsPayload): Observable<BatchLoadAnimalsResponse> {

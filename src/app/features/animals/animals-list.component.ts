@@ -44,22 +44,28 @@ import { CorralApiService } from '../../core/services/corral-api.service';
         <div class="ranch-card space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-ranch-border">
             <div class="flex gap-2">
-              <button type="button" (click)="formMode.set('single')"
-                      [class]="formMode() === 'single' ? 'ranch-btn-primary min-h-[40px] px-4 text-sm' : 'ranch-btn-secondary min-h-[40px] px-4 text-sm'">
-                Registro Individual
-              </button>
-              <button type="button" (click)="formMode.set('batch')"
-                      [class]="formMode() === 'batch' ? 'ranch-btn-leather min-h-[40px] px-4 text-sm' : 'ranch-btn-secondary min-h-[40px] px-4 text-sm'">
-                Carga por Lote
-              </button>
+              @if (editingAnimalId()) {
+                <span class="px-3 py-1.5 rounded-lg bg-ranch-primary-light border border-ranch-primary text-ranch-primary text-sm font-extrabold">
+                  Editando Animal #{{ createForm.controls.earTag.value }}
+                </span>
+              } @else {
+                <button type="button" (click)="formMode.set('single')"
+                        [class]="formMode() === 'single' ? 'ranch-btn-primary min-h-[40px] px-4 text-sm' : 'ranch-btn-secondary min-h-[40px] px-4 text-sm'">
+                  Registro Individual
+                </button>
+                <button type="button" (click)="formMode.set('batch')"
+                        [class]="formMode() === 'batch' ? 'ranch-btn-leather min-h-[40px] px-4 text-sm' : 'ranch-btn-secondary min-h-[40px] px-4 text-sm'">
+                  Carga por Lote
+                </button>
+              }
             </div>
-            <button type="button" (click)="showCreate.set(false)" class="text-sm font-bold text-solar-muted hover:text-ranch-ink">
+            <button type="button" (click)="closeForm()" class="text-sm font-bold text-solar-muted hover:text-ranch-ink">
               Cerrar formulario
             </button>
           </div>
 
           @if (formMode() === 'single') {
-            <form [formGroup]="createForm" (ngSubmit)="createAnimal()" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <form [formGroup]="createForm" (ngSubmit)="saveAnimal()" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Arete / Chapeta *</label>
                 <input type="text" formControlName="earTag" class="ranch-input" placeholder="104" />
@@ -100,10 +106,10 @@ import { CorralApiService } from '../../core/services/corral-api.service';
               </div>
               <div>
                 <label class="block text-xs font-bold uppercase mb-1">Peso (kg)</label>
-                <input type="number" step="0.1" formControlName="weightKg" class="ranch-input" />
+                <input type="number" step="0.1" min="0" formControlName="weightKg" class="ranch-input" />
               </div>
               <div>
-                <label class="block text-xs font-bold uppercase mb-1">Potrero Inicial</label>
+                <label class="block text-xs font-bold uppercase mb-1">Potrero</label>
                 <select formControlName="currentPaddockId" class="ranch-input">
                   <option [ngValue]="null">Sin asignar</option>
                   @for (p of paddocks(); track p.id) {
@@ -111,9 +117,27 @@ import { CorralApiService } from '../../core/services/corral-api.service';
                   }
                 </select>
               </div>
-              <div class="sm:col-span-2 lg:col-span-4 flex justify-end">
+              <div>
+                <label class="block text-xs font-bold uppercase mb-1">Fecha Nacimiento</label>
+                <input type="date" formControlName="birthDate" class="ranch-input" />
+              </div>
+              @if (editingAnimalId()) {
+                <div>
+                  <label class="block text-xs font-bold uppercase mb-1">Estado General</label>
+                  <select formControlName="status" class="ranch-input">
+                    <option value="Active">Activo</option>
+                    <option value="Sold">Vendido</option>
+                    <option value="Dead">Deceso</option>
+                    <option value="Culled">Descarte</option>
+                  </select>
+                </div>
+              }
+              <div class="sm:col-span-2 lg:col-span-4 flex justify-end gap-2">
+                @if (editingAnimalId()) {
+                  <button type="button" (click)="closeForm()" class="ranch-btn-secondary">Cancelar</button>
+                }
                 <button type="submit" [disabled]="createForm.invalid || submitting()" class="ranch-btn-primary">
-                  {{ submitting() ? 'Guardando...' : 'Guardar Animal' }}
+                  {{ submitting() ? 'Guardando...' : (editingAnimalId() ? 'Guardar Cambios' : 'Guardar Animal') }}
                 </button>
               </div>
             </form>
@@ -244,7 +268,7 @@ import { CorralApiService } from '../../core/services/corral-api.service';
               <th class="p-3.5 font-bold">Etapa / Productivo</th>
               <th class="p-3.5 font-bold">Peso</th>
               <th class="p-3.5 font-bold">Estado</th>
-              <th class="p-3.5 font-bold text-right">Kardex</th>
+              <th class="p-3.5 font-bold text-right">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -276,9 +300,14 @@ import { CorralApiService } from '../../core/services/corral-api.service';
                   </span>
                 </td>
                 <td class="p-3.5 text-right">
-                  <a [routerLink]="['/animals', animal.id, 'kardex']" class="ranch-btn-secondary min-h-[38px] px-3 py-1.5 text-sm">
-                    Ver Kardex
-                  </a>
+                  <div class="inline-flex flex-wrap justify-end gap-2">
+                    <button type="button" (click)="startEdit(animal)" class="ranch-btn-leather min-h-[38px] px-3 py-1.5 text-sm">
+                      Editar
+                    </button>
+                    <a [routerLink]="['/animals', animal.id, 'kardex']" class="ranch-btn-secondary min-h-[38px] px-3 py-1.5 text-sm">
+                      Ver Kardex
+                    </a>
+                  </div>
                 </td>
               </tr>
             } @empty {
@@ -299,6 +328,7 @@ export class AnimalsListComponent implements OnInit {
   readonly animals = signal<Animal[]>([]);
   readonly paddocks = signal<Paddock[]>([]);
   readonly showCreate = signal(false);
+  readonly editingAnimalId = signal<string | null>(null);
   readonly formMode = signal<'single' | 'batch'>('single');
   readonly submitting = signal(false);
   readonly feedbackMessage = signal<string | null>(null);
@@ -313,10 +343,12 @@ export class AnimalsListComponent implements OnInit {
     name: [''],
     breed: [''],
     sex: ['F' as 'F' | 'M', Validators.required],
+    birthDate: [''],
     weightKg: [null as number | null],
     stage: ['MilkingCow', Validators.required],
     productiveStatus: ['MILKING' as ProductiveStatus, Validators.required],
-    currentPaddockId: [null as string | null]
+    currentPaddockId: [null as string | null],
+    status: ['Active', Validators.required]
   });
 
   readonly batchForm = this.fb.group({
@@ -355,13 +387,54 @@ export class AnimalsListComponent implements OnInit {
   }
 
   openMode(mode: 'single' | 'batch'): void {
-    if (this.showCreate() && this.formMode() === mode) {
+    if (this.showCreate() && this.formMode() === mode && !this.editingAnimalId()) {
       this.showCreate.set(false);
       return;
     }
+    this.editingAnimalId.set(null);
+    this.createForm.reset({
+      earTag: '',
+      name: '',
+      breed: '',
+      sex: 'F',
+      birthDate: '',
+      weightKg: null,
+      stage: 'MilkingCow',
+      productiveStatus: 'MILKING',
+      currentPaddockId: null,
+      status: 'Active'
+    });
     this.formMode.set(mode);
     this.showCreate.set(true);
     this.errorMessage.set(null);
+  }
+
+  startEdit(animal: Animal): void {
+    this.editingAnimalId.set(animal.id);
+    this.formMode.set('single');
+    this.showCreate.set(true);
+    this.errorMessage.set(null);
+    this.feedbackMessage.set(null);
+    this.createForm.reset({
+      earTag: animal.earTag,
+      name: animal.name ?? '',
+      breed: animal.breed ?? '',
+      sex: (animal.sex === 'M' ? 'M' : 'F') as 'F' | 'M',
+      birthDate: animal.birthDate ?? '',
+      weightKg: animal.weightKg,
+      stage: animal.stage,
+      productiveStatus: (animal.productiveStatus || 'MILKING') as ProductiveStatus,
+      currentPaddockId: animal.currentPaddockId,
+      status: animal.status || 'Active'
+    });
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  closeForm(): void {
+    this.showCreate.set(false);
+    this.editingAnimalId.set(null);
   }
 
   loadAnimals(): void {
@@ -389,31 +462,47 @@ export class AnimalsListComponent implements OnInit {
     }
   }
 
-  createAnimal(): void {
+  saveAnimal(): void {
     if (this.createForm.invalid) return;
     this.submitting.set(true);
     this.errorMessage.set(null);
     const raw = this.createForm.getRawValue();
-    this.api.createAnimal({
-      earTag: raw.earTag ?? '',
-      name: raw.name || null,
-      breed: raw.breed || null,
+    const editingId = this.editingAnimalId();
+
+    const basePayload = {
+      earTag: (raw.earTag ?? '').trim(),
+      name: raw.name?.trim() || null,
+      breed: raw.breed?.trim() || null,
       sex: (raw.sex ?? 'F') as 'F' | 'M',
+      birthDate: raw.birthDate || null,
       weightKg: raw.weightKg,
       stage: raw.stage ?? 'MilkingCow',
-      productiveStatus: raw.productiveStatus ?? 'MILKING',
+      productiveStatus: (raw.productiveStatus ?? 'MILKING') as ProductiveStatus,
       currentPaddockId: raw.currentPaddockId
-    }).subscribe({
-      next: (created) => {
+    };
+
+    const req$ = editingId
+      ? this.api.updateAnimal(editingId, {
+          ...basePayload,
+          status: raw.status || 'Active',
+          isActive: (raw.status || 'Active') === 'Active'
+        })
+      : this.api.createAnimal(basePayload);
+
+    req$.subscribe({
+      next: (saved) => {
         this.submitting.set(false);
-        this.createForm.reset({ sex: 'F', stage: 'MilkingCow', productiveStatus: 'MILKING', currentPaddockId: null });
-        this.showCreate.set(false);
-        this.feedbackMessage.set(`Animal #${created.earTag} registrado correctamente.`);
+        this.closeForm();
+        this.feedbackMessage.set(
+          editingId
+            ? `Animal #${saved.earTag} actualizado correctamente.`
+            : `Animal #${saved.earTag} registrado correctamente.`
+        );
         this.loadAnimals();
       },
       error: (err) => {
         this.submitting.set(false);
-        this.errorMessage.set(err?.error?.message || 'No se pudo registrar el animal.');
+        this.errorMessage.set(err?.error?.title || err?.error?.message || 'No se pudo guardar el animal.');
       }
     });
   }

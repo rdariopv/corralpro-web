@@ -138,6 +138,12 @@ export interface CreateAnimalPayload {
   costCenterCode?: string | null;
 }
 
+export interface UpdateAnimalPayload extends CreateAnimalPayload {
+  status?: 'Active' | 'Sold' | 'Dead' | 'Culled' | string;
+  isActive?: boolean;
+  photoUrl?: string | null;
+}
+
 export interface BatchLoadAnimalsPayload {
   quantity: number;
   tagPrefix: string;
