@@ -302,6 +302,82 @@ export interface ConfirmAdminPaymentResponse {
   payment: SubscriptionPayment;
 }
 
+export type SuperAdminFarmFilter = 'ALL' | 'ACTIVE' | 'EXPIRING_SOON' | 'TRIAL' | 'LOCKED';
+
+export interface SuperAdminOverview {
+  totalFarms: number;
+  trialCount: number;
+  activeCount: number;
+  lockedCount: number;
+  expiringSoonCount: number;
+  monthRevenueBob: number;
+  expiringWarningDays: number;
+  defaultPlanPriceBob: number;
+}
+
+export interface SuperAdminFarm {
+  id: string;
+  name: string;
+  nickname: string;
+  ownerName: string;
+  countryCode: string;
+  phone: string | null;
+  planStatus: string;
+  planType: string;
+  trialEndDate: string;
+  subscriptionEndDate: string | null;
+  animalsCount: number;
+  usersCount: number;
+  daysRemaining: number;
+  isExpiringSoon: boolean;
+  isLocked: boolean;
+  isVerified: boolean;
+  lastPaymentAmount: number | null;
+  lastPaymentDate: string | null;
+  lastPaymentMethod: string | null;
+  whatsappUrl: string;
+  renewalWhatsappUrl: string;
+  createdAt: string;
+}
+
+export interface UpdateFarmLicenseStatusPayload {
+  action: 'LOCK' | 'EXTEND';
+  extendDays?: number | null;
+  reason?: string | null;
+}
+
+export interface SuperAdminPayment {
+  id: string;
+  farmId: string;
+  farmName: string;
+  farmNickname: string;
+  planCode: string;
+  amount: number;
+  currencyCode: string;
+  paymentMethod: string;
+  referenceCode: string;
+  status: string;
+  paidAt: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+  notes: string | null;
+  approvedBy: string | null;
+  createdAt: string;
+}
+
+export interface SystemSettingItem {
+  key: string;
+  value: string;
+  valueType: 'STRING' | 'INT' | 'DECIMAL' | 'BOOL' | 'JSON' | string;
+  description: string;
+  updatedAt: string;
+  updatedBy: string | null;
+}
+
+export interface UpdateSystemSettingsPayload {
+  settings: Array<{ key: string; value: string }>;
+}
+
 export type FarmEventCategory = 'BIRTH' | 'DEATH' | 'SICKNESS' | 'INFRASTRUCTURE' | 'GENERAL';
 
 export interface FarmEvent {

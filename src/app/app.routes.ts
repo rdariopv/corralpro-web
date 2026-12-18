@@ -12,8 +12,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/register-farm.component').then((m) => m.RegisterFarmComponent)
   },
   {
+    path: 'superadmin',
+    loadComponent: () => import('./features/superadmin/superadmin.component').then((m) => m.SuperAdminComponent)
+  },
+  {
     path: 'admin/licenses',
-    loadComponent: () => import('./features/admin/admin-licenses.component').then((m) => m.AdminLicensesComponent)
+    loadComponent: () => import('./features/superadmin/superadmin.component').then((m) => m.SuperAdminComponent)
   },
   {
     path: '',

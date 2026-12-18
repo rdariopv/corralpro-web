@@ -29,8 +29,15 @@ import {
   PaymentStatusResponse,
   SubscriptionPayment,
   SubscriptionStatusInfo,
+  SuperAdminFarm,
+  SuperAdminFarmFilter,
+  SuperAdminOverview,
+  SuperAdminPayment,
+  SystemSettingItem,
+  UpdateFarmLicenseStatusPayload,
   UpdateFarmRolePayload,
-  UpdateFarmUserPayload
+  UpdateFarmUserPayload,
+  UpdateSystemSettingsPayload
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -161,6 +168,83 @@ export class CorralApiService {
   adminConfirmPayment(adminKey: string, payload: ConfirmAdminPaymentPayload): Observable<ConfirmAdminPaymentResponse> {
     return this.http.post<ConfirmAdminPaymentResponse>(`${this.base}/admin/payments/confirm`, payload, {
       headers: { 'X-Admin-Key': adminKey }
+    });
+  }
+
+  private superAdminHeaders(adminKey: string): Record<string, string> {
+    const trimmed = adminKey.trim();
+    return trimmed ? { 'X-Admin-Key': trimmed } : {};
+  }
+
+  superAdminOverview(adminKey: string): Observable<SuperAdminOverview> {
+    return this.http.get<SuperAdminOverview>(`${this.base}/superadmin/overview`, {
+      headers: this.superAdminHeaders(adminKey)
+    });
+  }
+
+  superAdminListFarms(
+    adminKey: string,
+    filter: SuperAdminFarmFilter = 'ALL',
+    search = ''
+  ): Observable<SuperAdminFarm[]> {
+    let params = new HttpParams().set('filter', filter);
+    if (search.trim()) {
+      params = params.set('search', search.trim());
+    }
+    return this.http.get<SuperAdminFarm[]>(`${this.base}/superadmin/farms`, {
+      headers: this.superAdminHeaders(adminKey),
+      params
+    });
+  }
+
+  superAdminActivateFarm(
+    adminKey: string,
+    farmId: string,
+    payload: ConfirmAdminPaymentPayload
+  ): Observable<ConfirmAdminPaymentResponse> {
+    return this.http.post<ConfirmAdminPaymentResponse>(`${this.base}/superadmin/farms/${farmId}/activate`, payload, {
+      headers: this.superAdminHeaders(adminKey)
+    });
+  }
+
+  superAdminUpdateFarmStatus(
+    adminKey: string,
+    farmId: string,
+    payload: UpdateFarmLicenseStatusPayload
+  ): Observable<SuperAdminFarm> {
+    return this.http.post<SuperAdminFarm>(`${this.base}/superadmin/farms/${farmId}/status`, payload, {
+      headers: this.superAdminHeaders(adminKey)
+    });
+  }
+
+  superAdminListPayments(
+    adminKey: string,
+    farmId?: string,
+    from?: string,
+    to?: string
+  ): Observable<SuperAdminPayment[]> {
+    let params = new HttpParams();
+    if (farmId) params = params.set('farmId', farmId);
+    if (from) params = params.set('from', from);
+    if (to) params = params.set('to', to);
+    return this.http.get<SuperAdminPayment[]>(`${this.base}/superadmin/payments`, {
+      headers: this.superAdminHeaders(adminKey),
+      params
+    });
+  }
+
+  superAdminGetSettings(adminKey: string): Observable<SystemSettingItem[]> {
+    return this.http.get<SystemSettingItem[]>(`${this.base}/superadmin/settings`, {
+      headers: this.superAdminHeaders(adminKey)
+    });
+  }
+
+  superAdminUpdateSettings(
+    adminKey: string,
+    payload: UpdateSystemSettingsPayload
+  ): Observable<SystemSettingItem[]> {
+    return this.http.put<SystemSettingItem[]>(`${this.base}/superadmin/settings`, payload, {
+      headers: this.superAdminHeaders(adminKey)
     });
   }
 }

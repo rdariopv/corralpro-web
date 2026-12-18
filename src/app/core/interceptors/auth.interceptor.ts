@@ -19,7 +19,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return next(authReq).pipe(
     catchError((err: unknown) => {
       if (err instanceof HttpErrorResponse) {
-        if (err.status === 401 && !req.url.includes('/auth/') && !req.url.includes('/admin/')) {
+        if (
+          err.status === 401 &&
+          !req.url.includes('/auth/') &&
+          !req.url.includes('/admin/') &&
+          !req.url.includes('/superadmin/')
+        ) {
           subscriptionState.reset();
           authService.logout();
         } else if (err.status === 402) {
