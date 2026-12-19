@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import * as L from 'leaflet';
 import { Paddock } from '../../core/models/api.models';
@@ -126,12 +126,13 @@ import { PolygonBuilderOutput, PolygonPointBuilderComponent } from '../../shared
           }
           <div class="md:col-span-4">
             <app-polygon-point-builder
-              title="Polígono del Potrero (Haz clic en el mapa o ingresa puntos 1 a 1)"
+              title="Polígono del Potrero (Haz clic en el ícono Polígono del mapa y marca los vértices)"
               strokeColor="#2D5A27"
               [initialGeojson]="paddockBuilderInitialGeojson()"
               [referenceGeojson]="farmBranding()?.polygonGeojson"
               [centerLat]="farmBranding()?.corralLat"
               [centerLng]="farmBranding()?.corralLng"
+              [autoStartDrawing]="autoStartPolygonDraw()"
               (polygonChange)="onPaddockPolygonChanged($event)" />
           </div>
           <div class="md:col-span-4 flex justify-end gap-2">
@@ -146,14 +147,46 @@ import { PolygonBuilderOutput, PolygonPointBuilderComponent } from '../../shared
       }
 
       <!-- Leaflet Map -->
-      <div class="ranch-card p-3 space-y-2">
-        <div class="flex flex-wrap gap-3 text-xs font-bold px-1">
-          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm border-2 border-dashed border-ranch-secondary bg-ranch-secondary/20"></span> Perímetro Propiedad</span>
-          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-solar-ranch"></span> En Descanso (Listo/Recuperación)</span>
-          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-solar-amber"></span> Ocupado</span>
-          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-solar-danger"></span> En Renovación</span>
+      <div
+        [class.fixed]="isMainMapFullscreen()"
+        [class.inset-0]="isMainMapFullscreen()"
+        [class.z-[900]]="isMainMapFullscreen()"
+        [class.flex]="isMainMapFullscreen()"
+        [class.flex-col]="isMainMapFullscreen()"
+        [class.p-4]="isMainMapFullscreen()"
+        [class.bg-ranch-bg]="isMainMapFullscreen()"
+        class="ranch-card p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1 shrink-0">
+          <div class="flex flex-wrap gap-3 text-xs font-bold">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm border-2 border-dashed border-ranch-secondary bg-ranch-secondary/20"></span> Perímetro Propiedad</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-solar-ranch"></span> En Descanso (Listo/Recuperación)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-solar-amber"></span> Ocupado</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-solar-danger"></span> En Renovación</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              (click)="startDrawingNewPaddock()"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ranch-primary-light border border-ranch-primary text-ranch-primary text-xs font-extrabold hover:opacity-90">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <polygon points="12 3 21 9 18 20 6 20 3 9 12 3" stroke-linejoin="round" />
+              </svg>
+              <span>Dibujar Polígono de Potrero</span>
+            </button>
+            <button
+              type="button"
+              (click)="toggleMainMapFullscreen()"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-ranch-border text-ranch-ink text-xs font-extrabold hover:border-ranch-primary">
+              {{ isMainMapFullscreen() ? 'Salir pantalla completa (Esc)' : 'Expandir mapa' }}
+            </button>
+          </div>
         </div>
-        <div #mapContainer class="w-full h-[360px] rounded-lg border border-solar-border z-0"></div>
+        <div
+          #mapContainer
+          [class.flex-1]="isMainMapFullscreen()"
+          [class.min-h-[300px]]="isMainMapFullscreen()"
+          [class.h-[360px]]="!isMainMapFullscreen()"
+          class="w-full rounded-lg border border-solar-border z-0"></div>
       </div>
 
       <!-- Paddocks Grid -->
@@ -246,6 +279,8 @@ export class PaddocksMapComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly farmBranding = this.brandingService.branding;
   readonly showCreate = signal(false);
   readonly showPropertyEditor = signal(false);
+  readonly isMainMapFullscreen = signal(false);
+  readonly autoStartPolygonDraw = signal(false);
   readonly editingPaddockId = signal<string | null>(null);
   readonly paddockBuilderInitialGeojson = signal<string | null>(null);
   readonly paddockPolygonHa = signal(0);
@@ -357,6 +392,7 @@ export class PaddocksMapComponent implements OnInit, AfterViewInit, OnDestroy {
 
   toggleCreate(): void {
     this.showPropertyEditor.set(false);
+    this.autoStartPolygonDraw.set(false);
     if (this.showCreate() && !this.editingPaddockId()) {
       this.closeForm();
       return;
@@ -376,6 +412,43 @@ export class PaddocksMapComponent implements OnInit, AfterViewInit, OnDestroy {
       polygonGeojson: ''
     });
     this.showCreate.set(true);
+  }
+
+  startDrawingNewPaddock(): void {
+    this.isMainMapFullscreen.set(false);
+    this.showPropertyEditor.set(false);
+    this.editingPaddockId.set(null);
+    this.paddockBuilderInitialGeojson.set(null);
+    this.paddockPolygonHa.set(0);
+    this.autoStartPolygonDraw.set(true);
+    this.errorMsg.set(null);
+    this.createForm.reset({
+      code: '',
+      name: '',
+      areaHectares: 2.5,
+      targetRestDays: 30,
+      forageType: '',
+      status: 'Resting',
+      costCenterCode: 'GRAZING',
+      polygonGeojson: ''
+    });
+    this.showCreate.set(true);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  toggleMainMapFullscreen(): void {
+    this.isMainMapFullscreen.update((v) => !v);
+    setTimeout(() => this.map?.invalidateSize(), 120);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.isMainMapFullscreen()) {
+      this.isMainMapFullscreen.set(false);
+      setTimeout(() => this.map?.invalidateSize(), 120);
+    }
   }
 
   startEdit(paddock: Paddock): void {

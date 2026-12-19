@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   EventEmitter,
+  HostListener,
   Input,
   OnChanges,
   OnDestroy,
@@ -32,12 +33,28 @@ export interface PolygonBuilderOutput {
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="rounded-xl border-[1.5px] border-ranch-border bg-ranch-bg p-3.5 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <div
+      [class.fixed]="isFullscreen()"
+      [class.inset-0]="isFullscreen()"
+      [class.z-[1000]]="isFullscreen()"
+      [class.flex]="isFullscreen()"
+      [class.flex-col]="isFullscreen()"
+      [class.p-3]="isFullscreen()"
+      [class.md:p-5]="isFullscreen()"
+      [class.rounded-xl]="!isFullscreen()"
+      [class.border-[1.5px]]="!isFullscreen()"
+      [class.border-ranch-border]="!isFullscreen()"
+      [class.p-3.5]="!isFullscreen()"
+      class="bg-ranch-bg space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div>
           <p class="text-sm font-extrabold text-ranch-ink">{{ title }}</p>
           <p class="text-xs text-solar-muted">
-            Haz clic en el mapa o ingresa coordenadas uno a uno (3 o más puntos cierran el polígono; puedes arrastrar vértices).
+            @if (drawMode()) {
+              <strong class="text-ranch-primary">Modo Dibujo activo:</strong> Haz clic en el mapa para ir marcando cada vértice (clic en el punto #1 o en ✓ para cerrar).
+            } @else {
+              Pulsa el <strong>ícono de polígono</strong> en la esquina del mapa para dibujar punto por punto, o arrastra los vértices existentes.
+            }
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs font-extrabold tabular-nums">
@@ -49,11 +66,118 @@ export interface PolygonBuilderOutput {
               ~{{ approxHectares() | number:'1.2-2' }} ha
             </span>
           }
+          <button
+            type="button"
+            (click)="toggleFullscreen()"
+            class="px-2.5 py-1 rounded bg-white border border-ranch-border text-ranch-ink hover:border-ranch-primary inline-flex items-center gap-1">
+            @if (isFullscreen()) {
+              <span>Salir pantalla completa (Esc)</span>
+            } @else {
+              <span>Expandir mapa</span>
+            }
+          </button>
         </div>
       </div>
 
-      <!-- Map -->
-      <div #mapEl class="w-full h-[260px] rounded-lg border border-ranch-border z-0"></div>
+      <!-- Map + GIS Polygon Toolbar -->
+      <div class="relative" [class.flex-1]="isFullscreen()" [class.min-h-0]="isFullscreen()">
+        <div
+          #mapEl
+          [class.cursor-crosshair]="drawMode()"
+          [class.h-full]="isFullscreen()"
+          [class.min-h-[300px]]="isFullscreen()"
+          [class.h-[280px]]="!isFullscreen()"
+          class="w-full rounded-lg border border-ranch-border z-0">
+        </div>
+
+        <!-- Map Drawing Toolbar (top-right inside map) -->
+        <div class="absolute top-2.5 right-2.5 z-[400] flex items-center gap-1 rounded-lg bg-white/95 border-[1.5px] border-ranch-border p-1 shadow-md">
+          <button
+            type="button"
+            (click)="setDrawMode(false)"
+            [class.bg-ranch-secondary]="!drawMode()"
+            [class.text-white]="!drawMode()"
+            [class.text-ranch-ink]="drawMode()"
+            title="Mover mapa / Arrastrar vértices"
+            aria-label="Modo mover mapa"
+            class="w-9 h-9 rounded-md flex items-center justify-center hover:bg-ranch-bg transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 11l7-7 7 7M5 19l7-7 7 7" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            (click)="setDrawMode(true)"
+            [class.bg-ranch-primary]="drawMode()"
+            [class.text-white]="drawMode()"
+            [class.text-ranch-primary]="!drawMode()"
+            title="Dibujar polígono punto por punto"
+            aria-label="Seleccionar herramienta polígono"
+            class="h-9 px-2.5 rounded-md flex items-center gap-1.5 font-extrabold text-xs hover:bg-ranch-primary-light transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <polygon points="12 3 21 9 18 20 6 20 3 9 12 3" stroke-linejoin="round" />
+              <circle cx="12" cy="3" r="1.4" fill="currentColor" />
+              <circle cx="21" cy="9" r="1.4" fill="currentColor" />
+              <circle cx="18" cy="20" r="1.4" fill="currentColor" />
+              <circle cx="6" cy="20" r="1.4" fill="currentColor" />
+              <circle cx="3" cy="9" r="1.4" fill="currentColor" />
+            </svg>
+            <span class="hidden sm:inline">{{ drawMode() ? 'Dibujando...' : 'Polígono' }}</span>
+          </button>
+
+          @if (drawMode() && points().length >= 3) {
+            <button
+              type="button"
+              (click)="finishDrawing()"
+              title="Finalizar polígono"
+              aria-label="Finalizar polígono"
+              class="h-9 px-2.5 rounded-md bg-ranch-primary-light text-ranch-primary border border-ranch-primary font-extrabold text-xs hover:opacity-90">
+              ✓ Cerrar
+            </button>
+          }
+
+          @if (points().length > 0) {
+            <button
+              type="button"
+              (click)="undoLastPoint()"
+              title="Deshacer último punto"
+              aria-label="Deshacer último punto"
+              class="w-9 h-9 rounded-md flex items-center justify-center text-ranch-secondary hover:bg-ranch-secondary-light transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 14l-4-4m0 0l4-4m-4 4h11a4 4 0 010 8h-1" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              (click)="clearPoints()"
+              title="Limpiar polígono"
+              aria-label="Limpiar polígono"
+              class="w-9 h-9 rounded-md flex items-center justify-center text-ranch-danger hover:bg-solar-danger-soft transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          }
+
+          <button
+            type="button"
+            (click)="toggleFullscreen()"
+            [title]="isFullscreen() ? 'Salir de pantalla completa (Esc)' : 'Expandir mapa a pantalla completa'"
+            [attr.aria-label]="isFullscreen() ? 'Salir de pantalla completa' : 'Expandir mapa'"
+            class="w-9 h-9 rounded-md flex items-center justify-center text-ranch-ink hover:bg-ranch-bg transition-colors border-l border-ranch-border">
+            @if (isFullscreen()) {
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+              </svg>
+            } @else {
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+              </svg>
+            }
+          </button>
+        </div>
+      </div>
 
       <!-- Point Controls -->
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
@@ -147,12 +271,15 @@ export class PolygonPointBuilderComponent implements AfterViewInit, OnChanges, O
   @Input() referenceGeojson: string | null | undefined = null;
   @Input() centerLat: number | null | undefined = null;
   @Input() centerLng: number | null | undefined = null;
+  @Input() autoStartDrawing = false;
 
   @Output() readonly polygonChange = new EventEmitter<PolygonBuilderOutput>();
 
   readonly points = signal<GeoPoint[]>([]);
   readonly approxHectares = signal(0);
   readonly gpsHint = signal<string | null>(null);
+  readonly drawMode = signal(false);
+  readonly isFullscreen = signal(false);
 
   manualLat: number | null = null;
   manualLng: number | null = null;
@@ -160,6 +287,7 @@ export class PolygonPointBuilderComponent implements AfterViewInit, OnChanges, O
   private map?: L.Map;
   private refLayer?: L.LayerGroup;
   private drawLayer?: L.LayerGroup;
+  private previewLayer?: L.LayerGroup;
   private lastLoadedGeojson: string | null | undefined = undefined;
 
   ngAfterViewInit(): void {
@@ -175,14 +303,23 @@ export class PolygonPointBuilderComponent implements AfterViewInit, OnChanges, O
 
     this.refLayer = L.layerGroup().addTo(this.map);
     this.drawLayer = L.layerGroup().addTo(this.map);
+    this.previewLayer = L.layerGroup().addTo(this.map);
 
     this.map.on('click', (ev: L.LeafletMouseEvent) => {
+      if (!this.drawMode()) return;
       this.appendPoint(ev.latlng.lat, ev.latlng.lng, false);
+    });
+
+    this.map.on('mousemove', (ev: L.LeafletMouseEvent) => {
+      this.renderRubberBand(ev.latlng);
     });
 
     this.syncInitialPoints();
     this.renderReference();
     this.renderShape(true);
+    if (this.autoStartDrawing && this.points().length === 0) {
+      this.setDrawMode(true);
+    }
 
     setTimeout(() => this.map?.invalidateSize(), 150);
   }
@@ -250,7 +387,67 @@ export class PolygonPointBuilderComponent implements AfterViewInit, OnChanges, O
   clearPoints(): void {
     this.points.set([]);
     this.gpsHint.set(null);
+    this.previewLayer?.clearLayers();
     this.commitChange(false);
+  }
+
+  setDrawMode(active: boolean): void {
+    this.drawMode.set(active);
+    if (!active) {
+      this.previewLayer?.clearLayers();
+    }
+    this.applyCursorStyle();
+    this.renderShape(false);
+  }
+
+  finishDrawing(): void {
+    if (this.points().length >= 3) {
+      this.setDrawMode(false);
+    }
+  }
+
+  toggleFullscreen(): void {
+    this.isFullscreen.update((v) => !v);
+    setTimeout(() => this.map?.invalidateSize(), 120);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.isFullscreen()) {
+      this.isFullscreen.set(false);
+      setTimeout(() => this.map?.invalidateSize(), 120);
+    }
+  }
+
+  private applyCursorStyle(): void {
+    if (!this.map) return;
+    const container = this.map.getContainer();
+    container.style.cursor = this.drawMode() ? 'crosshair' : '';
+  }
+
+  private renderRubberBand(cursor: L.LatLng): void {
+    if (!this.previewLayer) return;
+    this.previewLayer.clearLayers();
+    if (!this.drawMode()) return;
+
+    const pts = this.points();
+    if (pts.length === 0) return;
+
+    const guidePoints: L.LatLngExpression[] = [
+      L.latLng(pts[pts.length - 1].lat, pts[pts.length - 1].lng),
+      cursor
+    ];
+    if (pts.length >= 2) {
+      guidePoints.push(L.latLng(pts[0].lat, pts[0].lng));
+    }
+
+    L.polyline(guidePoints, {
+      color: this.strokeColor,
+      weight: 2,
+      dashArray: '4 6',
+      opacity: 0.75,
+      interactive: false
+    }).addTo(this.previewLayer);
   }
 
   private appendPoint(lat: number, lng: number, panMap: boolean): void {
@@ -343,14 +540,20 @@ export class PolygonPointBuilderComponent implements AfterViewInit, OnChanges, O
     }
 
     pts.forEach((pt, idx) => {
+      const isClosingAnchor = this.drawMode() && idx === 0 && pts.length >= 3;
       const icon = L.divIcon({
         className: 'ranch-vertex-pin',
-        html: `<div style="width:22px;height:22px;border-radius:9999px;background:${this.strokeColor};color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);">${idx + 1}</div>`,
-        iconSize: [22, 22],
-        iconAnchor: [11, 11]
+        html: `<div style="width:${isClosingAnchor ? 26 : 22}px;height:${isClosingAnchor ? 26 : 22}px;border-radius:9999px;background:${isClosingAnchor ? '#B45309' : this.strokeColor};color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);">${idx + 1}</div>`,
+        iconSize: [isClosingAnchor ? 26 : 22, isClosingAnchor ? 26 : 22],
+        iconAnchor: [isClosingAnchor ? 13 : 11, isClosingAnchor ? 13 : 11]
       });
 
       const marker = L.marker([pt.lat, pt.lng], { icon, draggable: true });
+      marker.on('click', () => {
+        if (this.drawMode() && idx === 0 && this.points().length >= 3) {
+          this.finishDrawing();
+        }
+      });
       marker.on('dragend', () => {
         const next = marker.getLatLng();
         this.points.update((list) =>
