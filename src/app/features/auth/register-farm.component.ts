@@ -6,14 +6,15 @@ import { LATAM_COUNTRIES_FALLBACK } from '../../core/data/latam-countries.fallba
 import { LatamCountry } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { CorralApiService } from '../../core/services/corral-api.service';
+import { PolygonBuilderOutput, PolygonPointBuilderComponent } from '../../shared/polygon-point-builder.component';
 
 @Component({
   selector: 'app-register-farm',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, PolygonPointBuilderComponent],
   template: `
     <div class="min-h-screen bg-ranch-bg flex items-center justify-center p-4">
-      <div class="w-full max-w-2xl ranch-card space-y-5">
+      <div class="w-full max-w-4xl ranch-card space-y-5">
         <div>
           <span class="inline-block px-2.5 py-1 rounded bg-ranch-primary-light border border-ranch-primary text-ranch-primary text-xs font-bold">
             REGISTRO DE PROPIEDAD GANADERA
@@ -111,6 +112,13 @@ import { CorralApiService } from '../../core/services/corral-api.service';
                 <input type="number" min="50" formControlName="allowedRadiusMeters" class="ranch-input tabular-nums" />
               </div>
             </div>
+
+            <app-polygon-point-builder
+              title="Perímetro de la Propiedad (Opcional · Arma el polígono punto por punto)"
+              strokeColor="#6B4226"
+              [centerLat]="form.controls.corralLat.value"
+              [centerLng]="form.controls.corralLng.value"
+              (polygonChange)="onPropertyPolygonChanged($event)" />
           </div>
 
           <div class="md:col-span-2 pt-2">
@@ -166,7 +174,8 @@ export class RegisterFarmComponent implements OnInit {
     password: ['', [Validators.required, Validators.minLength(8)]],
     corralLat: [null as number | null],
     corralLng: [null as number | null],
-    allowedRadiusMeters: [500, [Validators.required, Validators.min(50)]]
+    allowedRadiusMeters: [500, [Validators.required, Validators.min(50)]],
+    polygonGeojson: [null as string | null]
   });
 
   ngOnInit(): void {
@@ -210,6 +219,20 @@ export class RegisterFarmComponent implements OnInit {
     );
   }
 
+  onPropertyPolygonChanged(event: PolygonBuilderOutput): void {
+    this.form.patchValue({ polygonGeojson: event.geojson });
+    if (
+      event.centroid &&
+      this.form.controls.corralLat.value === null &&
+      this.form.controls.corralLng.value === null
+    ) {
+      this.form.patchValue({
+        corralLat: event.centroid.lat,
+        corralLng: event.centroid.lng
+      });
+    }
+  }
+
   submit(): void {
     if (this.form.invalid) return;
     this.loading.set(true);
@@ -233,7 +256,8 @@ export class RegisterFarmComponent implements OnInit {
       phone: fullPhone,
       corralLat: raw.corralLat,
       corralLng: raw.corralLng,
-      allowedRadiusMeters: Number(raw.allowedRadiusMeters ?? 500)
+      allowedRadiusMeters: Number(raw.allowedRadiusMeters ?? 500),
+      polygonGeojson: raw.polygonGeojson || null
     }).subscribe({
       next: () => {
         this.loading.set(false);

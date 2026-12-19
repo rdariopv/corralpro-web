@@ -5,21 +5,31 @@ import * as L from 'leaflet';
 import { Paddock } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { CorralApiService } from '../../core/services/corral-api.service';
+import { FarmBrandingService } from '../../core/services/farm-branding.service';
+import { PolygonBuilderOutput, PolygonPointBuilderComponent } from '../../shared/polygon-point-builder.component';
 
 @Component({
   selector: 'app-paddocks-map',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, PolygonPointBuilderComponent],
   template: `
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 class="text-2xl md:text-3xl font-extrabold">Pastoreo Rotacional y Mapa Leaflet</h1>
-          <p class="text-sm text-solar-muted">Visualiza ocupación, días de descanso y registra entradas o salidas de potreros.</p>
+          <p class="text-sm text-solar-muted">Visualiza el perímetro de la propiedad, ocupación de potreros, días de descanso y arma polígonos punto por punto.</p>
         </div>
-        <button type="button" (click)="toggleCreate()" class="ranch-btn-primary">
-          {{ showCreate() && !editingPaddockId() ? 'Cerrar' : '+ Nuevo Potrero' }}
-        </button>
+        <div class="flex flex-wrap gap-2">
+          @if (isOwner()) {
+            <button type="button" (click)="togglePropertyPolygonEditor()"
+                    [class]="showPropertyEditor() ? 'ranch-btn-leather' : 'ranch-btn-secondary'">
+              {{ showPropertyEditor() ? 'Cerrar Perímetro' : 'Polígono de la Propiedad' }}
+            </button>
+          }
+          <button type="button" (click)="toggleCreate()" class="ranch-btn-primary">
+            {{ showCreate() && !editingPaddockId() ? 'Cerrar' : '+ Nuevo Potrero' }}
+          </button>
+        </div>
       </div>
 
       @if (feedbackMsg(); as msg) {
@@ -31,6 +41,33 @@ import { CorralApiService } from '../../core/services/corral-api.service';
       @if (errorMsg(); as err) {
         <div class="ranch-card border-ranch-danger bg-solar-danger-soft text-ranch-danger font-bold">
           {{ err }}
+        </div>
+      }
+
+      @if (showPropertyEditor() && isOwner()) {
+        <div class="ranch-card border-2 border-ranch-secondary space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ranch-border pb-2">
+            <div>
+              <h2 class="text-lg font-extrabold text-ranch-secondary">Perímetro de la Propiedad (Solo Owner)</h2>
+              <p class="text-xs text-solar-muted">Marca los vértices uno a uno en el mapa o ingresa coordenadas para armar el polígono de toda la finca.</p>
+            </div>
+            <button type="button" (click)="showPropertyEditor.set(false)" class="text-xs font-bold text-solar-muted">Cerrar</button>
+          </div>
+
+          <app-polygon-point-builder
+            title="Vértices de la Propiedad"
+            strokeColor="#6B4226"
+            [initialGeojson]="farmBranding()?.polygonGeojson"
+            [centerLat]="farmBranding()?.corralLat"
+            [centerLng]="farmBranding()?.corralLng"
+            (polygonChange)="onPropertyPolygonChanged($event)" />
+
+          <div class="flex justify-end gap-2">
+            <button type="button" (click)="showPropertyEditor.set(false)" class="ranch-btn-secondary">Cancelar</button>
+            <button type="button" (click)="savePropertyPolygon()" [disabled]="saving()" class="ranch-btn-leather">
+              {{ saving() ? 'Guardando...' : 'Guardar Polígono de la Propiedad' }}
+            </button>
+          </div>
         </div>
       }
 
@@ -55,7 +92,14 @@ import { CorralApiService } from '../../core/services/corral-api.service';
             <input type="text" formControlName="name" class="ranch-input" placeholder="Potrero La Palma" />
           </div>
           <div>
-            <label class="block text-xs font-bold uppercase mb-1">Hectáreas *</label>
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <label class="block text-xs font-bold uppercase">Hectáreas *</label>
+              @if (paddockPolygonHa() > 0) {
+                <button type="button" (click)="applyCalculatedArea()" class="text-[11px] font-bold text-ranch-primary underline">
+                  Usar ~{{ paddockPolygonHa() }} ha
+                </button>
+              }
+            </div>
             <input type="number" step="0.01" min="0.1" formControlName="areaHectares" class="ranch-input" />
           </div>
           <div>
@@ -80,9 +124,15 @@ import { CorralApiService } from '../../core/services/corral-api.service';
               <input type="text" formControlName="costCenterCode" class="ranch-input" placeholder="GRAZING" />
             </div>
           }
-          <div [class.md:col-span-4]="!!editingPaddockId()" [class.md:col-span-2]="!editingPaddockId()">
-            <label class="block text-xs font-bold uppercase mb-1">GeoJSON Polígono (opcional)</label>
-            <input type="text" formControlName="polygonGeojson" class="ranch-input" placeholder='{"type":"Polygon","coordinates":[...]}' />
+          <div class="md:col-span-4">
+            <app-polygon-point-builder
+              title="Polígono del Potrero (Haz clic en el mapa o ingresa puntos 1 a 1)"
+              strokeColor="#2D5A27"
+              [initialGeojson]="paddockBuilderInitialGeojson()"
+              [referenceGeojson]="farmBranding()?.polygonGeojson"
+              [centerLat]="farmBranding()?.corralLat"
+              [centerLng]="farmBranding()?.corralLng"
+              (polygonChange)="onPaddockPolygonChanged($event)" />
           </div>
           <div class="md:col-span-4 flex justify-end gap-2">
             @if (editingPaddockId()) {
@@ -98,6 +148,7 @@ import { CorralApiService } from '../../core/services/corral-api.service';
       <!-- Leaflet Map -->
       <div class="ranch-card p-3 space-y-2">
         <div class="flex flex-wrap gap-3 text-xs font-bold px-1">
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm border-2 border-dashed border-ranch-secondary bg-ranch-secondary/20"></span> Perímetro Propiedad</span>
           <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-solar-ranch"></span> En Descanso (Listo/Recuperación)</span>
           <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-solar-amber"></span> Ocupado</span>
           <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-solar-danger"></span> En Renovación</span>
@@ -188,11 +239,18 @@ export class PaddocksMapComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private readonly api = inject(CorralApiService);
   private readonly authService = inject(AuthService);
+  private readonly brandingService = inject(FarmBrandingService);
   private readonly fb = inject(FormBuilder);
 
   readonly paddocks = signal<Paddock[]>([]);
+  readonly farmBranding = this.brandingService.branding;
   readonly showCreate = signal(false);
+  readonly showPropertyEditor = signal(false);
   readonly editingPaddockId = signal<string | null>(null);
+  readonly paddockBuilderInitialGeojson = signal<string | null>(null);
+  readonly paddockPolygonHa = signal(0);
+  readonly propertyPolygonDraft = signal<string | null>(null);
+  readonly propertyPolygonCentroid = signal<{ lat: number; lng: number } | null>(null);
   readonly saving = signal(false);
   readonly feedbackMsg = signal<string | null>(null);
   readonly errorMsg = signal<string | null>(null);
@@ -227,7 +285,10 @@ export class PaddocksMapComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     if (!this.mapContainer) return;
-    this.map = L.map(this.mapContainer.nativeElement).setView([6.2442, -75.5812], 14);
+    const farm = this.farmBranding();
+    const initialLat = farm?.corralLat ?? -17.7833;
+    const initialLng = farm?.corralLng ?? -63.1821;
+    this.map = L.map(this.mapContainer.nativeElement).setView([initialLat, initialLng], 14);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap'
     }).addTo(this.map);
@@ -248,12 +309,61 @@ export class PaddocksMapComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  togglePropertyPolygonEditor(): void {
+    if (!this.isOwner()) return;
+    this.showCreate.set(false);
+    this.editingPaddockId.set(null);
+    this.errorMsg.set(null);
+    this.propertyPolygonDraft.set(this.farmBranding()?.polygonGeojson ?? null);
+    this.showPropertyEditor.update((v) => !v);
+  }
+
+  onPropertyPolygonChanged(event: PolygonBuilderOutput): void {
+    this.propertyPolygonDraft.set(event.geojson);
+    this.propertyPolygonCentroid.set(event.centroid);
+  }
+
+  savePropertyPolygon(): void {
+    const farm = this.farmBranding();
+    if (!farm || !this.isOwner()) return;
+    this.saving.set(true);
+    this.errorMsg.set(null);
+    const centroid = this.propertyPolygonCentroid();
+
+    this.authService.updateFarmBranding({
+      name: farm.name,
+      nickname: farm.nickname,
+      logoUrl: farm.logoUrl,
+      countryCode: farm.countryCode,
+      timeZone: farm.timeZone,
+      phone: farm.phone,
+      corralLat: farm.corralLat ?? centroid?.lat ?? null,
+      corralLng: farm.corralLng ?? centroid?.lng ?? null,
+      allowedRadiusMeters: farm.allowedRadiusMeters,
+      polygonGeojson: this.propertyPolygonDraft() ?? ''
+    }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.showPropertyEditor.set(false);
+        this.feedbackMsg.set('Polígono de la propiedad actualizado correctamente.');
+        this.renderPolygons();
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.errorMsg.set(err?.error?.title || 'No se pudo guardar el polígono de la propiedad.');
+      }
+    });
+  }
+
   toggleCreate(): void {
+    this.showPropertyEditor.set(false);
     if (this.showCreate() && !this.editingPaddockId()) {
       this.closeForm();
       return;
     }
     this.editingPaddockId.set(null);
+    this.paddockBuilderInitialGeojson.set(null);
+    this.paddockPolygonHa.set(0);
     this.errorMsg.set(null);
     this.createForm.reset({
       code: '',
@@ -270,7 +380,10 @@ export class PaddocksMapComponent implements OnInit, AfterViewInit, OnDestroy {
 
   startEdit(paddock: Paddock): void {
     if (!this.isOwner()) return;
+    this.showPropertyEditor.set(false);
     this.editingPaddockId.set(paddock.id);
+    this.paddockBuilderInitialGeojson.set(paddock.polygonGeojson ?? null);
+    this.paddockPolygonHa.set(0);
     this.errorMsg.set(null);
     this.feedbackMsg.set(null);
     this.createForm.reset({
@@ -286,6 +399,18 @@ export class PaddocksMapComponent implements OnInit, AfterViewInit, OnDestroy {
     this.showCreate.set(true);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  onPaddockPolygonChanged(event: PolygonBuilderOutput): void {
+    this.createForm.patchValue({ polygonGeojson: event.geojson ?? '' });
+    this.paddockPolygonHa.set(event.approxHectares);
+  }
+
+  applyCalculatedArea(): void {
+    const ha = this.paddockPolygonHa();
+    if (ha > 0) {
+      this.createForm.patchValue({ areaHectares: ha });
     }
   }
 
@@ -363,6 +488,26 @@ export class PaddocksMapComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this.map || !this.geoLayer) return;
     this.geoLayer.clearLayers();
     const bounds = L.latLngBounds([]);
+
+    const propertyGeojson = this.farmBranding()?.polygonGeojson;
+    if (propertyGeojson) {
+      try {
+        const parsedFarm = JSON.parse(propertyGeojson) as GeoJSON.GeoJsonObject;
+        const farmLayer = L.geoJSON(parsedFarm, {
+          style: {
+            color: '#6B4226',
+            weight: 2.5,
+            dashArray: '6 5',
+            fillColor: '#6B4226',
+            fillOpacity: 0.08
+          }
+        }).bindPopup(`<strong>Propiedad: ${this.farmBranding()?.name || 'Finca'}</strong>`);
+        farmLayer.addTo(this.geoLayer);
+        bounds.extend(farmLayer.getBounds());
+      } catch {
+        // Ignore malformed farm GeoJSON gracefully
+      }
+    }
 
     for (const paddock of this.paddocks()) {
       if (!paddock.polygonGeojson) continue;

@@ -21,6 +21,7 @@ export interface FarmBranding {
   corralLat: number | null;
   corralLng: number | null;
   allowedRadiusMeters: number;
+  polygonGeojson?: string | null;
 }
 
 export interface AuthUser {
@@ -52,6 +53,7 @@ export interface RegisterFarmPayload {
   corralLat?: number | null;
   corralLng?: number | null;
   allowedRadiusMeters?: number;
+  polygonGeojson?: string | null;
 }
 
 export interface UpdateFarmBrandingPayload {
@@ -64,6 +66,7 @@ export interface UpdateFarmBrandingPayload {
   corralLat?: number | null;
   corralLng?: number | null;
   allowedRadiusMeters?: number;
+  polygonGeojson?: string | null;
 }
 
 export interface LoginPayload {
