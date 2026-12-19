@@ -104,6 +104,42 @@ export interface DashboardSummary {
 
 export type ProductiveStatus = 'MILKING' | 'DRY' | 'PREGNANT' | 'GROWING';
 
+export interface AnimalTypeOption {
+  id: string;
+  code: string;
+  name: string;
+  defaultStage: string;
+  defaultSex: 'F' | 'M' | string | null;
+  isSystemDefault: boolean;
+  isActive: boolean;
+  updatedAt: string;
+}
+
+export interface CreateAnimalTypePayload {
+  name: string;
+  defaultStage: string;
+  defaultSex?: 'F' | 'M' | null;
+  code?: string | null;
+}
+
+export interface UpdateAnimalTypePayload {
+  name: string;
+  defaultStage: string;
+  defaultSex?: 'F' | 'M' | null;
+  isActive: boolean;
+}
+
+export const ANIMAL_STAGE_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'Cow', label: 'Vaca' },
+  { value: 'MilkingCow', label: 'Tambera (En Ordeño)' },
+  { value: 'DryCow', label: 'Vaca Seca' },
+  { value: 'Heifer', label: 'Vaquilla / Novilla' },
+  { value: 'Calf', label: 'Ternero/a' },
+  { value: 'Bull', label: 'Toro' },
+  { value: 'YoungBull', label: 'Torillo' },
+  { value: 'Sheep', label: 'Ovejo' }
+];
+
 export interface Animal {
   id: string;
   currentPaddockId: string | null;
@@ -123,6 +159,8 @@ export interface Animal {
   costCenterCode: string;
   photoUrl: string | null;
   updatedAt: string;
+  animalTypeId?: string | null;
+  animalTypeName?: string | null;
 }
 
 export interface CreateAnimalPayload {
@@ -136,6 +174,7 @@ export interface CreateAnimalPayload {
   productiveStatus?: ProductiveStatus;
   currentPaddockId?: string | null;
   costCenterCode?: string | null;
+  animalTypeId?: string | null;
 }
 
 export interface UpdateAnimalPayload extends CreateAnimalPayload {
@@ -149,13 +188,14 @@ export interface BatchLoadAnimalsPayload {
   tagPrefix: string;
   startNumber: number;
   gender: 'FEMALE' | 'MALE';
-  groupType: 'MILK_COW' | 'DRY_COW' | 'CALF' | 'HEIFER' | 'BULL';
+  groupType: string;
   productiveStatus: ProductiveStatus;
   breed?: string | null;
   estimatedAgeMonths: number;
   averageWeightKg?: number | null;
   paddockId?: string | null;
   costCenterCode?: string | null;
+  animalTypeId?: string | null;
 }
 
 export interface BatchLoadAnimalsResponse {
@@ -215,6 +255,10 @@ export interface CreatePaddockPayload {
   targetRestDays: number;
   costCenterCode?: string | null;
   polygonGeojson?: string | null;
+}
+
+export interface UpdatePaddockPayload extends CreatePaddockPayload {
+  status?: 'Resting' | 'Occupied' | 'Renovating' | string;
 }
 
 export interface MovePaddockPayload {

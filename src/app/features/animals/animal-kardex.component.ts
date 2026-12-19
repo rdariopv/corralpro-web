@@ -1,8 +1,15 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AnimalKardexResponse, Paddock, ProductiveStatus } from '../../core/models/api.models';
+import {
+  ANIMAL_STAGE_OPTIONS,
+  AnimalKardexResponse,
+  AnimalTypeOption,
+  Paddock,
+  ProductiveStatus
+} from '../../core/models/api.models';
+import { AuthService } from '../../core/services/auth.service';
 import { CorralApiService } from '../../core/services/corral-api.service';
 
 @Component({
@@ -14,9 +21,11 @@ import { CorralApiService } from '../../core/services/corral-api.service';
       <div class="flex flex-wrap items-center justify-between gap-3">
         <a routerLink="/animals" class="ranch-btn-secondary min-h-[40px] px-3 text-sm">← Volver al Hato</a>
         <div class="flex flex-wrap gap-2">
-          <button type="button" (click)="toggleEdit()" class="ranch-btn-leather">
-            {{ showEdit() ? 'Cerrar Edición' : 'Editar Ficha' }}
-          </button>
+          @if (isOwner()) {
+            <button type="button" (click)="toggleEdit()" class="ranch-btn-leather">
+              {{ showEdit() ? 'Cerrar Edición' : 'Editar Ficha' }}
+            </button>
+          }
           <button type="button" (click)="showForm.set(!showForm())" class="ranch-btn-primary">
             {{ showForm() ? 'Cerrar' : '+ Registrar Evento Kardex' }}
           </button>
@@ -52,13 +61,20 @@ import { CorralApiService } from '../../core/services/corral-api.service';
             </select>
           </div>
           <div>
-            <label class="block text-xs font-bold uppercase mb-1">Etapa</label>
+            <label class="block text-xs font-bold uppercase mb-1">Tipo de Animal</label>
+            <select formControlName="animalTypeId" (ngModelChange)="onTypeSelected($event)" class="ranch-input">
+              <option [ngValue]="null">Sin especificar</option>
+              @for (t of animalTypes(); track t.id) {
+                <option [value]="t.id">{{ t.name }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Categoría / Etapa</label>
             <select formControlName="stage" class="ranch-input">
-              <option value="MilkingCow">Vaca en Ordeño</option>
-              <option value="DryCow">Vaca Seca</option>
-              <option value="Heifer">Novilla</option>
-              <option value="Calf">Ternera/o</option>
-              <option value="Bull">Toro</option>
+              @for (opt of stageOptions; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
             </select>
           </div>
           <div>
@@ -212,10 +228,14 @@ import { CorralApiService } from '../../core/services/corral-api.service';
 export class AnimalKardexComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(CorralApiService);
+  private readonly authService = inject(AuthService);
   private readonly fb = inject(FormBuilder);
 
+  readonly stageOptions = ANIMAL_STAGE_OPTIONS;
   readonly kardex = signal<AnimalKardexResponse | null>(null);
   readonly paddocks = signal<Paddock[]>([]);
+  readonly animalTypes = signal<AnimalTypeOption[]>([]);
+  readonly isOwner = computed(() => this.authService.currentUser()?.role?.toUpperCase() === 'OWNER');
   readonly showForm = signal(false);
   readonly showEdit = signal(false);
   readonly editMsg = signal<string | null>(null);
@@ -228,6 +248,7 @@ export class AnimalKardexComponent implements OnInit {
     sex: ['F' as 'F' | 'M', Validators.required],
     birthDate: [''],
     weightKg: [null as number | null],
+    animalTypeId: [null as string | null],
     stage: ['MilkingCow', Validators.required],
     productiveStatus: ['MILKING' as ProductiveStatus, Validators.required],
     currentPaddockId: [null as string | null],
@@ -246,7 +267,17 @@ export class AnimalKardexComponent implements OnInit {
 
   ngOnInit(): void {
     this.api.listPaddocks().subscribe({ next: (p) => this.paddocks.set(p) });
+    this.api.listAnimalTypes().subscribe({ next: (t) => this.animalTypes.set(t) });
     this.load();
+  }
+
+  onTypeSelected(typeId: string | null): void {
+    const selected = this.animalTypes().find((t) => t.id === typeId);
+    if (!selected) return;
+    this.editForm.patchValue({
+      stage: selected.defaultStage,
+      ...(selected.defaultSex ? { sex: selected.defaultSex as 'F' | 'M' } : {})
+    });
   }
 
   load(): void {
@@ -263,6 +294,7 @@ export class AnimalKardexComponent implements OnInit {
           sex: (a.sex === 'M' ? 'M' : 'F') as 'F' | 'M',
           birthDate: a.birthDate ?? '',
           weightKg: a.weightKg,
+          animalTypeId: a.animalTypeId ?? null,
           stage: a.stage,
           productiveStatus: (a.productiveStatus || 'MILKING') as ProductiveStatus,
           currentPaddockId: a.currentPaddockId,
@@ -273,13 +305,14 @@ export class AnimalKardexComponent implements OnInit {
   }
 
   toggleEdit(): void {
+    if (!this.isOwner()) return;
     this.showEdit.update((v) => !v);
     this.editErr.set(null);
   }
 
   saveEdit(): void {
     const id = this.route.snapshot.paramMap.get('id');
-    if (!id || this.editForm.invalid) return;
+    if (!id || this.editForm.invalid || !this.isOwner()) return;
     this.editErr.set(null);
     const raw = this.editForm.getRawValue();
     this.api.updateAnimal(id, {
@@ -289,6 +322,7 @@ export class AnimalKardexComponent implements OnInit {
       sex: (raw.sex ?? 'F') as 'F' | 'M',
       birthDate: raw.birthDate || null,
       weightKg: raw.weightKg,
+      animalTypeId: raw.animalTypeId || null,
       stage: raw.stage ?? 'MilkingCow',
       productiveStatus: (raw.productiveStatus ?? 'MILKING') as ProductiveStatus,
       currentPaddockId: raw.currentPaddockId,

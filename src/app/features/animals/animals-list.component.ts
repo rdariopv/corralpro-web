@@ -2,7 +2,14 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Animal, Paddock, ProductiveStatus } from '../../core/models/api.models';
+import {
+  ANIMAL_STAGE_OPTIONS,
+  Animal,
+  AnimalTypeOption,
+  Paddock,
+  ProductiveStatus
+} from '../../core/models/api.models';
+import { AuthService } from '../../core/services/auth.service';
 import { CorralApiService } from '../../core/services/corral-api.service';
 
 @Component({
@@ -14,9 +21,15 @@ import { CorralApiService } from '../../core/services/corral-api.service';
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 class="text-2xl md:text-3xl font-extrabold">Hato y Kardex Animal</h1>
-          <p class="text-sm text-solar-muted">Registro individual, carga masiva por lotes, filtros por etapa/potrero y Kardex completo.</p>
+          <p class="text-sm text-solar-muted">Registro individual, carga masiva por lotes, tipos de animales del inventario y Kardex completo.</p>
         </div>
         <div class="flex flex-wrap gap-2">
+          @if (isOwnerOrManager()) {
+            <button type="button" (click)="showTypesManager.set(!showTypesManager())"
+                    [class]="showTypesManager() ? 'ranch-btn-secondary border-ranch-secondary text-ranch-secondary' : 'ranch-btn-secondary'">
+              {{ showTypesManager() ? 'Cerrar Tipos' : '+ Tipos de Animales' }}
+            </button>
+          }
           <button type="button" (click)="openMode('single')"
                   [class]="formMode() === 'single' && showCreate() ? 'ranch-btn-primary' : 'ranch-btn-secondary'">
             + Nuevo Animal
@@ -27,6 +40,62 @@ import { CorralApiService } from '../../core/services/corral-api.service';
           </button>
         </div>
       </div>
+
+      @if (showTypesManager() && isOwnerOrManager()) {
+        <div class="ranch-card border-2 border-ranch-secondary space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ranch-border pb-2">
+            <div>
+              <h2 class="text-lg font-extrabold text-ranch-secondary">Tipos de Animales de la Finca</h2>
+              <p class="text-xs text-solar-muted">Registra categorías para el inventario (vaca, toro, torillo, ternero/a, vaquilla, tambera, ovejo o personalizados).</p>
+            </div>
+            <button type="button" (click)="showTypesManager.set(false)" class="text-xs font-bold text-solar-muted">Cerrar</button>
+          </div>
+
+          <form [formGroup]="typeForm" (ngSubmit)="createAnimalType()" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Nombre del Tipo *</label>
+              <input type="text" formControlName="name" class="ranch-input" placeholder="Ej. Buey / Caprino / Caballo" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Categoría Base *</label>
+              <select formControlName="defaultStage" class="ranch-input">
+                @for (opt of stageOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Sexo Sugerido</label>
+              <select formControlName="defaultSex" class="ranch-input">
+                <option value="">Cualquiera (F / M)</option>
+                <option value="F">Hembra (F)</option>
+                <option value="M">Macho (M)</option>
+              </select>
+            </div>
+            <button type="submit" [disabled]="typeForm.invalid || submitting()" class="ranch-btn-leather">
+              Registrar Tipo
+            </button>
+          </form>
+
+          <div class="flex flex-wrap gap-2">
+            @for (t of animalTypes(); track t.id) {
+              <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold"
+                   [class.bg-ranch-primary-light]="t.isActive"
+                   [class.border-ranch-primary]="t.isActive"
+                   [class.text-ranch-primary]="t.isActive"
+                   [class.bg-ranch-bg]="!t.isActive"
+                   [class.border-ranch-border]="!t.isActive"
+                   [class.text-solar-muted]="!t.isActive">
+                <span>{{ t.name }}</span>
+                <span class="text-[10px] opacity-75">({{ stageLabel(t.defaultStage) }})</span>
+                <button type="button" (click)="toggleAnimalTypeActive(t)" class="underline text-[11px]">
+                  {{ t.isActive ? 'Ocultar' : 'Activar' }}
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+      }
 
       @if (feedbackMessage(); as msg) {
         <div class="ranch-card border-ranch-primary bg-ranch-primary-light text-ranch-primary font-bold flex items-center justify-between">
@@ -79,13 +148,20 @@ import { CorralApiService } from '../../core/services/corral-api.service';
                 <input type="text" formControlName="breed" class="ranch-input" placeholder="Holstein / Girolando" />
               </div>
               <div>
-                <label class="block text-xs font-bold uppercase mb-1">Etapa</label>
+                <label class="block text-xs font-bold uppercase mb-1">Tipo de Animal</label>
+                <select formControlName="animalTypeId" (ngModelChange)="onSingleTypeSelected($event)" class="ranch-input">
+                  <option [ngValue]="null">Seleccionar del inventario...</option>
+                  @for (t of activeAnimalTypes(); track t.id) {
+                    <option [value]="t.id">{{ t.name }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase mb-1">Categoría / Etapa</label>
                 <select formControlName="stage" class="ranch-input">
-                  <option value="MilkingCow">Vaca en Ordeño</option>
-                  <option value="DryCow">Vaca Seca</option>
-                  <option value="Heifer">Novilla</option>
-                  <option value="Calf">Ternera/o</option>
-                  <option value="Bull">Toro</option>
+                  @for (opt of stageOptions; track opt.value) {
+                    <option [value]="opt.value">{{ opt.label }}</option>
+                  }
                 </select>
               </div>
               <div>
@@ -168,13 +244,20 @@ import { CorralApiService } from '../../core/services/corral-api.service';
                   </select>
                 </div>
                 <div>
+                  <label class="block text-xs font-bold uppercase mb-1">Tipo de Animal</label>
+                  <select formControlName="animalTypeId" (ngModelChange)="onBatchTypeSelected($event)" class="ranch-input">
+                    <option [ngValue]="null">Personalizado...</option>
+                    @for (t of activeAnimalTypes(); track t.id) {
+                      <option [value]="t.id">{{ t.name }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
                   <label class="block text-xs font-bold uppercase mb-1">Categoría / Etapa *</label>
                   <select formControlName="groupType" class="ranch-input">
-                    <option value="MILK_COW">Vaca en Ordeño</option>
-                    <option value="DRY_COW">Vaca Seca</option>
-                    <option value="HEIFER">Novilla</option>
-                    <option value="CALF">Ternera/o</option>
-                    <option value="BULL">Toro</option>
+                    @for (opt of stageOptions; track opt.value) {
+                      <option [value]="opt.value">{{ opt.label }}</option>
+                    }
                   </select>
                 </div>
                 <div>
@@ -242,12 +325,10 @@ import { CorralApiService } from '../../core/services/corral-api.service';
           placeholder="Buscar por arete, nombre o lote..."
           class="ranch-input" />
         <select [(ngModel)]="stageFilter" (ngModelChange)="loadAnimals()" class="ranch-input">
-          <option value="">Todas las etapas</option>
-          <option value="MilkingCow">Vaca en Ordeño</option>
-          <option value="DryCow">Vaca Seca</option>
-          <option value="Heifer">Novilla</option>
-          <option value="Calf">Ternera/o</option>
-          <option value="Bull">Toro</option>
+          <option value="">Todos los tipos / etapas</option>
+          @for (opt of stageOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
         </select>
         <select [(ngModel)]="paddockFilter" (ngModelChange)="loadAnimals()" class="ranch-input">
           <option value="">Todos los potreros</option>
@@ -285,7 +366,7 @@ import { CorralApiService } from '../../core/services/corral-api.service';
                   <div class="text-xs text-solar-muted">{{ animal.breed || 'Raza no especificada' }}</div>
                 </td>
                 <td class="p-3.5 text-sm">
-                  <div class="font-semibold">{{ animal.stage }}</div>
+                  <div class="font-semibold">{{ animal.animalTypeName || stageLabel(animal.stage) }}</div>
                   <div class="text-xs font-bold text-ranch-primary">{{ productiveLabel(animal.productiveStatus) }}</div>
                 </td>
                 <td class="p-3.5 text-sm tabular-nums">{{ animal.weightKg ?? '—' }} kg</td>
@@ -301,9 +382,11 @@ import { CorralApiService } from '../../core/services/corral-api.service';
                 </td>
                 <td class="p-3.5 text-right">
                   <div class="inline-flex flex-wrap justify-end gap-2">
-                    <button type="button" (click)="startEdit(animal)" class="ranch-btn-leather min-h-[38px] px-3 py-1.5 text-sm">
-                      Editar
-                    </button>
+                    @if (isOwner()) {
+                      <button type="button" (click)="startEdit(animal)" class="ranch-btn-leather min-h-[38px] px-3 py-1.5 text-sm">
+                        Editar
+                      </button>
+                    }
                     <a [routerLink]="['/animals', animal.id, 'kardex']" class="ranch-btn-secondary min-h-[38px] px-3 py-1.5 text-sm">
                       Ver Kardex
                     </a>
@@ -323,11 +406,22 @@ import { CorralApiService } from '../../core/services/corral-api.service';
 })
 export class AnimalsListComponent implements OnInit {
   private readonly api = inject(CorralApiService);
+  private readonly authService = inject(AuthService);
   private readonly fb = inject(FormBuilder);
 
+  readonly stageOptions = ANIMAL_STAGE_OPTIONS;
   readonly animals = signal<Animal[]>([]);
   readonly paddocks = signal<Paddock[]>([]);
+  readonly animalTypes = signal<AnimalTypeOption[]>([]);
+  readonly activeAnimalTypes = computed(() => this.animalTypes().filter((t) => t.isActive));
+  readonly isOwner = computed(() => this.authService.currentUser()?.role?.toUpperCase() === 'OWNER');
+  readonly isOwnerOrManager = computed(() => {
+    const role = this.authService.currentUser()?.role?.toUpperCase() ?? '';
+    return role === 'OWNER' || role === 'MANAGER';
+  });
+
   readonly showCreate = signal(false);
+  readonly showTypesManager = signal(false);
   readonly editingAnimalId = signal<string | null>(null);
   readonly formMode = signal<'single' | 'batch'>('single');
   readonly submitting = signal(false);
@@ -345,6 +439,7 @@ export class AnimalsListComponent implements OnInit {
     sex: ['F' as 'F' | 'M', Validators.required],
     birthDate: [''],
     weightKg: [null as number | null],
+    animalTypeId: [null as string | null],
     stage: ['MilkingCow', Validators.required],
     productiveStatus: ['MILKING' as ProductiveStatus, Validators.required],
     currentPaddockId: [null as string | null],
@@ -356,12 +451,19 @@ export class AnimalsListComponent implements OnInit {
     tagPrefix: ['VACA', Validators.required],
     startNumber: [1, [Validators.required, Validators.min(0)]],
     gender: ['FEMALE' as 'FEMALE' | 'MALE', Validators.required],
-    groupType: ['MILK_COW' as 'MILK_COW' | 'DRY_COW' | 'CALF' | 'HEIFER' | 'BULL', Validators.required],
+    animalTypeId: [null as string | null],
+    groupType: ['MilkingCow', Validators.required],
     productiveStatus: ['MILKING' as ProductiveStatus, Validators.required],
     breed: ['Girolando'],
     estimatedAgeMonths: [30, [Validators.required, Validators.min(0)]],
     averageWeightKg: [450 as number | null],
     paddockId: [null as string | null]
+  });
+
+  readonly typeForm = this.fb.nonNullable.group({
+    name: ['', Validators.required],
+    defaultStage: ['Cow', Validators.required],
+    defaultSex: ['']
   });
 
   readonly batchPreviewTrigger = signal(0);
@@ -383,7 +485,71 @@ export class AnimalsListComponent implements OnInit {
   ngOnInit(): void {
     this.batchForm.valueChanges.subscribe(() => this.batchPreviewTrigger.update((v) => v + 1));
     this.api.listPaddocks().subscribe({ next: (p) => this.paddocks.set(p) });
+    this.loadAnimalTypes();
     this.loadAnimals();
+  }
+
+  loadAnimalTypes(): void {
+    this.api.listAnimalTypes(true).subscribe({
+      next: (list) => this.animalTypes.set(list)
+    });
+  }
+
+  onSingleTypeSelected(typeId: string | null): void {
+    const selected = this.animalTypes().find((t) => t.id === typeId);
+    if (!selected) return;
+    this.createForm.patchValue({
+      stage: selected.defaultStage,
+      ...(selected.defaultSex ? { sex: selected.defaultSex as 'F' | 'M' } : {})
+    });
+  }
+
+  onBatchTypeSelected(typeId: string | null): void {
+    const selected = this.animalTypes().find((t) => t.id === typeId);
+    if (!selected) return;
+    this.batchForm.patchValue({
+      groupType: selected.defaultStage,
+      ...(selected.defaultSex ? { gender: selected.defaultSex === 'M' ? 'MALE' : 'FEMALE' } : {})
+    });
+  }
+
+  createAnimalType(): void {
+    if (this.typeForm.invalid || !this.isOwnerOrManager()) return;
+    this.submitting.set(true);
+    this.errorMessage.set(null);
+    const raw = this.typeForm.getRawValue();
+    this.api.createAnimalType({
+      name: raw.name.trim(),
+      defaultStage: raw.defaultStage,
+      defaultSex: raw.defaultSex ? (raw.defaultSex as 'F' | 'M') : null
+    }).subscribe({
+      next: (created) => {
+        this.submitting.set(false);
+        this.typeForm.reset({ name: '', defaultStage: 'Cow', defaultSex: '' });
+        this.feedbackMessage.set(`Tipo de animal "${created.name}" registrado para el inventario.`);
+        this.loadAnimalTypes();
+      },
+      error: (err) => {
+        this.submitting.set(false);
+        this.errorMessage.set(err?.error?.title || 'No se pudo registrar el tipo de animal.');
+      }
+    });
+  }
+
+  toggleAnimalTypeActive(typeItem: AnimalTypeOption): void {
+    if (!this.isOwnerOrManager()) return;
+    this.api.updateAnimalType(typeItem.id, {
+      name: typeItem.name,
+      defaultStage: typeItem.defaultStage,
+      defaultSex: (typeItem.defaultSex as 'F' | 'M' | null) ?? null,
+      isActive: !typeItem.isActive
+    }).subscribe({
+      next: () => this.loadAnimalTypes()
+    });
+  }
+
+  stageLabel(stage: string): string {
+    return this.stageOptions.find((o) => o.value === stage)?.label ?? stage;
   }
 
   openMode(mode: 'single' | 'batch'): void {
@@ -399,6 +565,7 @@ export class AnimalsListComponent implements OnInit {
       sex: 'F',
       birthDate: '',
       weightKg: null,
+      animalTypeId: null,
       stage: 'MilkingCow',
       productiveStatus: 'MILKING',
       currentPaddockId: null,
@@ -410,6 +577,7 @@ export class AnimalsListComponent implements OnInit {
   }
 
   startEdit(animal: Animal): void {
+    if (!this.isOwner()) return;
     this.editingAnimalId.set(animal.id);
     this.formMode.set('single');
     this.showCreate.set(true);
@@ -422,6 +590,7 @@ export class AnimalsListComponent implements OnInit {
       sex: (animal.sex === 'M' ? 'M' : 'F') as 'F' | 'M',
       birthDate: animal.birthDate ?? '',
       weightKg: animal.weightKg,
+      animalTypeId: animal.animalTypeId ?? null,
       stage: animal.stage,
       productiveStatus: (animal.productiveStatus || 'MILKING') as ProductiveStatus,
       currentPaddockId: animal.currentPaddockId,
@@ -476,6 +645,7 @@ export class AnimalsListComponent implements OnInit {
       sex: (raw.sex ?? 'F') as 'F' | 'M',
       birthDate: raw.birthDate || null,
       weightKg: raw.weightKg,
+      animalTypeId: raw.animalTypeId || null,
       stage: raw.stage ?? 'MilkingCow',
       productiveStatus: (raw.productiveStatus ?? 'MILKING') as ProductiveStatus,
       currentPaddockId: raw.currentPaddockId
@@ -517,7 +687,8 @@ export class AnimalsListComponent implements OnInit {
       tagPrefix: (raw.tagPrefix ?? 'VACA').trim().toUpperCase(),
       startNumber: Number(raw.startNumber ?? 1),
       gender: (raw.gender ?? 'FEMALE') as 'FEMALE' | 'MALE',
-      groupType: (raw.groupType ?? 'MILK_COW') as 'MILK_COW' | 'DRY_COW' | 'CALF' | 'HEIFER' | 'BULL',
+      animalTypeId: raw.animalTypeId || null,
+      groupType: raw.groupType ?? 'MilkingCow',
       productiveStatus: (raw.productiveStatus ?? 'MILKING') as ProductiveStatus,
       breed: raw.breed || null,
       estimatedAgeMonths: Number(raw.estimatedAgeMonths ?? 0),

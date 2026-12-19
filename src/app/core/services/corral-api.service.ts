@@ -6,11 +6,13 @@ import {
   AdminFarmSummary,
   Animal,
   AnimalKardexResponse,
+  AnimalTypeOption,
   BatchLoadAnimalsPayload,
   BatchLoadAnimalsResponse,
   ConfirmAdminPaymentPayload,
   ConfirmAdminPaymentResponse,
   CreateAnimalPayload,
+  CreateAnimalTypePayload,
   CreateFarmEventPayload,
   CreateFarmRolePayload,
   CreateFarmUserPayload,
@@ -35,9 +37,11 @@ import {
   SuperAdminPayment,
   SystemSettingItem,
   UpdateAnimalPayload,
+  UpdateAnimalTypePayload,
   UpdateFarmLicenseStatusPayload,
   UpdateFarmRolePayload,
   UpdateFarmUserPayload,
+  UpdatePaddockPayload,
   UpdateSystemSettingsPayload
 } from '../models/api.models';
 
@@ -73,6 +77,23 @@ export class CorralApiService {
     return this.http.post<BatchLoadAnimalsResponse>(`${this.base}/animals/batch-load`, payload);
   }
 
+  listAnimalTypes(includeInactive = false): Observable<AnimalTypeOption[]> {
+    const params = includeInactive ? new HttpParams().set('includeInactive', 'true') : undefined;
+    return this.http.get<AnimalTypeOption[]>(`${this.base}/animal-types`, { params });
+  }
+
+  createAnimalType(payload: CreateAnimalTypePayload): Observable<AnimalTypeOption> {
+    return this.http.post<AnimalTypeOption>(`${this.base}/animal-types`, payload);
+  }
+
+  updateAnimalType(id: string, payload: UpdateAnimalTypePayload): Observable<AnimalTypeOption> {
+    return this.http.put<AnimalTypeOption>(`${this.base}/animal-types/${id}`, payload);
+  }
+
+  deleteAnimalType(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/animal-types/${id}`);
+  }
+
   getAnimalKardex(animalId: string): Observable<AnimalKardexResponse> {
     return this.http.get<AnimalKardexResponse>(`${this.base}/animals/${animalId}/kardex`);
   }
@@ -87,6 +108,10 @@ export class CorralApiService {
 
   createPaddock(payload: CreatePaddockPayload): Observable<Paddock> {
     return this.http.post<Paddock>(`${this.base}/paddocks`, payload);
+  }
+
+  updatePaddock(paddockId: string, payload: UpdatePaddockPayload): Observable<Paddock> {
+    return this.http.put<Paddock>(`${this.base}/paddocks/${paddockId}`, payload);
   }
 
   movePaddock(paddockId: string, payload: MovePaddockPayload): Observable<MovePaddockResponse> {

@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import * as L from 'leaflet';
 import { Paddock } from '../../core/models/api.models';
+import { AuthService } from '../../core/services/auth.service';
 import { CorralApiService } from '../../core/services/corral-api.service';
 
 @Component({
@@ -16,16 +17,38 @@ import { CorralApiService } from '../../core/services/corral-api.service';
           <h1 class="text-2xl md:text-3xl font-extrabold">Pastoreo Rotacional y Mapa Leaflet</h1>
           <p class="text-sm text-solar-muted">Visualiza ocupación, días de descanso y registra entradas o salidas de potreros.</p>
         </div>
-        <button type="button" (click)="showCreate.set(!showCreate())" class="ranch-btn-primary">
-          {{ showCreate() ? 'Cerrar' : '+ Nuevo Potrero' }}
+        <button type="button" (click)="toggleCreate()" class="ranch-btn-primary">
+          {{ showCreate() && !editingPaddockId() ? 'Cerrar' : '+ Nuevo Potrero' }}
         </button>
       </div>
 
+      @if (feedbackMsg(); as msg) {
+        <div class="ranch-card border-ranch-primary bg-ranch-primary-light text-ranch-primary font-bold flex items-center justify-between">
+          <span>{{ msg }}</span>
+          <button type="button" (click)="feedbackMsg.set(null)" class="text-xs underline">Ocultar</button>
+        </div>
+      }
+      @if (errorMsg(); as err) {
+        <div class="ranch-card border-ranch-danger bg-solar-danger-soft text-ranch-danger font-bold">
+          {{ err }}
+        </div>
+      }
+
       @if (showCreate()) {
-        <form [formGroup]="createForm" (ngSubmit)="createPaddock()" class="ranch-card grid grid-cols-1 md:grid-cols-4 gap-4">
+        <form [formGroup]="createForm" (ngSubmit)="savePaddock()" class="ranch-card grid grid-cols-1 md:grid-cols-4 gap-4 border-2"
+              [class.border-ranch-secondary]="!!editingPaddockId()"
+              [class.border-ranch-border]="!editingPaddockId()">
+          @if (editingPaddockId()) {
+            <div class="md:col-span-4 flex items-center justify-between border-b border-ranch-border pb-2">
+              <span class="text-sm font-extrabold text-ranch-secondary">
+                Editando Potrero {{ createForm.controls.code.value }} (Solo Owner)
+              </span>
+              <button type="button" (click)="closeForm()" class="text-xs font-bold text-solar-muted">Cancelar</button>
+            </div>
+          }
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Código *</label>
-            <input type="text" formControlName="code" class="ranch-input" placeholder="P-01" />
+            <input type="text" formControlName="code" class="ranch-input uppercase" placeholder="P-01" />
           </div>
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Nombre *</label>
@@ -33,22 +56,41 @@ import { CorralApiService } from '../../core/services/corral-api.service';
           </div>
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Hectáreas *</label>
-            <input type="number" step="0.01" formControlName="areaHectares" class="ranch-input" />
+            <input type="number" step="0.01" min="0.1" formControlName="areaHectares" class="ranch-input" />
           </div>
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Días Meta Descanso *</label>
-            <input type="number" formControlName="targetRestDays" class="ranch-input" />
+            <input type="number" min="1" formControlName="targetRestDays" class="ranch-input" />
           </div>
           <div class="md:col-span-2">
             <label class="block text-xs font-bold uppercase mb-1">Forraje</label>
             <input type="text" formControlName="forageType" class="ranch-input" placeholder="Kikuyo / Estrella / Brachiaria" />
           </div>
-          <div class="md:col-span-2">
+          @if (editingPaddockId()) {
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Estado</label>
+              <select formControlName="status" class="ranch-input">
+                <option value="Resting">En Descanso (Resting)</option>
+                <option value="Occupied">Ocupado (Occupied)</option>
+                <option value="Renovating">En Renovación (Renovating)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase mb-1">Centro de Costo</label>
+              <input type="text" formControlName="costCenterCode" class="ranch-input" placeholder="GRAZING" />
+            </div>
+          }
+          <div [class.md:col-span-4]="!!editingPaddockId()" [class.md:col-span-2]="!editingPaddockId()">
             <label class="block text-xs font-bold uppercase mb-1">GeoJSON Polígono (opcional)</label>
             <input type="text" formControlName="polygonGeojson" class="ranch-input" placeholder='{"type":"Polygon","coordinates":[...]}' />
           </div>
-          <div class="md:col-span-4">
-            <button type="submit" [disabled]="createForm.invalid" class="ranch-btn-primary">Guardar Potrero</button>
+          <div class="md:col-span-4 flex justify-end gap-2">
+            @if (editingPaddockId()) {
+              <button type="button" (click)="closeForm()" class="ranch-btn-secondary">Cancelar</button>
+            }
+            <button type="submit" [disabled]="createForm.invalid || saving()" class="ranch-btn-primary">
+              {{ saving() ? 'Guardando...' : (editingPaddockId() ? 'Guardar Cambios' : 'Guardar Potrero') }}
+            </button>
           </div>
         </form>
       }
@@ -86,9 +128,16 @@ import { CorralApiService } from '../../core/services/corral-api.service';
                 Descanso actual: {{ paddock.restDaysCurrent }} / {{ paddock.targetRestDays }} días
               </p>
             </div>
-            <button type="button" (click)="openMoveModal(paddock)" class="ranch-btn-secondary w-full">
-              Registrar Entrada / Salida
-            </button>
+            <div class="flex flex-col sm:flex-row gap-2">
+              @if (isOwner()) {
+                <button type="button" (click)="startEdit(paddock)" class="ranch-btn-leather flex-1">
+                  Editar
+                </button>
+              }
+              <button type="button" (click)="openMoveModal(paddock)" class="ranch-btn-secondary flex-1">
+                Registrar Entrada / Salida
+              </button>
+            </div>
           </div>
         }
       </div>
@@ -138,12 +187,18 @@ export class PaddocksMapComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('mapContainer') mapContainer?: ElementRef<HTMLDivElement>;
 
   private readonly api = inject(CorralApiService);
+  private readonly authService = inject(AuthService);
   private readonly fb = inject(FormBuilder);
 
   readonly paddocks = signal<Paddock[]>([]);
   readonly showCreate = signal(false);
+  readonly editingPaddockId = signal<string | null>(null);
+  readonly saving = signal(false);
+  readonly feedbackMsg = signal<string | null>(null);
+  readonly errorMsg = signal<string | null>(null);
   readonly selectedPaddock = signal<Paddock | null>(null);
   readonly moveWarning = signal<string | null>(null);
+  readonly isOwner = computed(() => this.authService.currentUser()?.role?.toUpperCase() === 'OWNER');
 
   private map?: L.Map;
   private geoLayer?: L.LayerGroup;
@@ -154,6 +209,8 @@ export class PaddocksMapComponent implements OnInit, AfterViewInit, OnDestroy {
     areaHectares: [2.5, [Validators.required, Validators.min(0.1)]],
     targetRestDays: [30, [Validators.required, Validators.min(1)]],
     forageType: [''],
+    status: ['Resting', Validators.required],
+    costCenterCode: ['GRAZING'],
     polygonGeojson: ['']
   });
 
@@ -191,21 +248,87 @@ export class PaddocksMapComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  createPaddock(): void {
+  toggleCreate(): void {
+    if (this.showCreate() && !this.editingPaddockId()) {
+      this.closeForm();
+      return;
+    }
+    this.editingPaddockId.set(null);
+    this.errorMsg.set(null);
+    this.createForm.reset({
+      code: '',
+      name: '',
+      areaHectares: 2.5,
+      targetRestDays: 30,
+      forageType: '',
+      status: 'Resting',
+      costCenterCode: 'GRAZING',
+      polygonGeojson: ''
+    });
+    this.showCreate.set(true);
+  }
+
+  startEdit(paddock: Paddock): void {
+    if (!this.isOwner()) return;
+    this.editingPaddockId.set(paddock.id);
+    this.errorMsg.set(null);
+    this.feedbackMsg.set(null);
+    this.createForm.reset({
+      code: paddock.code,
+      name: paddock.name,
+      areaHectares: paddock.areaHectares,
+      targetRestDays: paddock.targetRestDays,
+      forageType: paddock.forageType ?? '',
+      status: paddock.status || 'Resting',
+      costCenterCode: paddock.costCenterCode || 'GRAZING',
+      polygonGeojson: paddock.polygonGeojson ?? ''
+    });
+    this.showCreate.set(true);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  closeForm(): void {
+    this.showCreate.set(false);
+    this.editingPaddockId.set(null);
+  }
+
+  savePaddock(): void {
     if (this.createForm.invalid) return;
+    this.saving.set(true);
+    this.errorMsg.set(null);
     const raw = this.createForm.getRawValue();
-    this.api.createPaddock({
-      code: raw.code,
-      name: raw.name,
+    const editingId = this.editingPaddockId();
+
+    const basePayload = {
+      code: raw.code.trim().toUpperCase(),
+      name: raw.name.trim(),
       areaHectares: Number(raw.areaHectares),
       targetRestDays: Number(raw.targetRestDays),
-      forageType: raw.forageType || null,
-      polygonGeojson: raw.polygonGeojson || null
-    }).subscribe({
-      next: () => {
-        this.showCreate.set(false);
-        this.createForm.reset({ areaHectares: 2.5, targetRestDays: 30 });
+      forageType: raw.forageType.trim() || null,
+      costCenterCode: raw.costCenterCode.trim() || 'GRAZING',
+      polygonGeojson: raw.polygonGeojson.trim() || null
+    };
+
+    const req$ = editingId
+      ? this.api.updatePaddock(editingId, { ...basePayload, status: raw.status })
+      : this.api.createPaddock(basePayload);
+
+    req$.subscribe({
+      next: (saved) => {
+        this.saving.set(false);
+        this.closeForm();
+        this.feedbackMsg.set(
+          editingId
+            ? `Potrero ${saved.code} actualizado correctamente.`
+            : `Potrero ${saved.code} creado correctamente.`
+        );
         this.loadPaddocks();
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.errorMsg.set(err?.error?.title || err?.error?.message || 'No se pudo guardar el potrero.');
       }
     });
   }
